@@ -3,10 +3,10 @@
 Advent of Code 2026, solved unattended by Claude Opus.
 
 Each night a GitHub Actions job waits for the puzzle to unlock (midnight EST). Then Claude
-reads the puzzle, writes a solution and submits both parts with no human involved. Progress is
-committed after each part. Once the day is solved, two more jobs follow: one has Claude rewrite
-the rushed solution as a clean model solution, checked against the accepted answers, and the
-other has Claude make a small three.js animation of the puzzle, shown below.
+reads the puzzle, writes a [fast solution](/solutions/fast) and submits both parts with no human
+involved. Progress is committed after each part. Once the day is solved, two more jobs follow:
+one has Claude rewrite it as a [clean solution](/solutions/clean), checked against the accepted
+answers, and the other has Claude make a small three.js animation of the puzzle, shown below.
 
 This is an AI experiment, kept separate from my own solutions in
 [AOC2026](https://github.com/KatieLG/AOC2026). It doesn't compete on any human leaderboard.

@@ -7,7 +7,7 @@ resets this checkout to it, writes results/, solutions/ and the README from thos
 commits and pushes. Everything it commits is derived, so if the push is rejected (say
 the animation job pushed meanwhile) it just starts again from the new origin/main.
 
-Only runs when AOC_PUBLISH=1 (solve.sh, CI and local/in-clone.sh set it), because the
+Only runs when AOC_PUBLISH=1 (solve.sh, CI and in-clone.sh in scripts/ set it), because the
 reset throws away uncommitted changes: it belongs in a dedicated checkout, never in a
 working copy you're editing.
 """

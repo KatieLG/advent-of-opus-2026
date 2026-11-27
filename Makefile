@@ -29,13 +29,13 @@ sync:
 
 # These run in a fresh clone, never here: publishing resets its checkout to origin/main.
 solve: require-day
-	AOC_YEAR=$(year) AOC_DAY=$(day) FORCE=$(FORCE) local/in-clone.sh ./solve.sh
+	AOC_YEAR=$(year) AOC_DAY=$(day) FORCE=$(FORCE) scripts/in-clone.sh scripts/solve.sh
 
 clean: require-day
-	AOC_YEAR=$(year) AOC_DAY=$(day) local/in-clone.sh sh -c './clean.sh && uv run tools/publish.py --clean'
+	AOC_YEAR=$(year) AOC_DAY=$(day) scripts/in-clone.sh sh -c 'scripts/clean.sh && uv run tools/publish.py --clean'
 
 animate: require-day
-	AOC_YEAR=$(year) AOC_DAY=$(day) local/in-clone.sh sh -c './animate.sh && uv run tools/publish.py --animation'
+	AOC_YEAR=$(year) AOC_DAY=$(day) scripts/in-clone.sh sh -c 'scripts/animate.sh && uv run tools/publish.py --animation'
 
 solve-github: require-day
 	gh workflow run solve.yml -f year=$(year) -f day=$(day) -f force=$(force) -f clean=$(clean) -f animate=$(animate)

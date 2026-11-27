@@ -3,7 +3,7 @@
 # Run by the GitHub workflow (AOC_RUNNER=github) and by `make solve` (AOC_RUNNER=local).
 # Publishing resets this checkout to origin/main, so run it only in a dedicated clone.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 export AOC_YEAR="${AOC_YEAR:-2026}"
 export AOC_DAY="${AOC_DAY:-$(date -u +%-d)}"

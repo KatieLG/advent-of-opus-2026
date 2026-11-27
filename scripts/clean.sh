@@ -3,7 +3,7 @@
 # check it gets the accepted answers. Run by the GitHub workflow and by `make clean`; both
 # then publish it, and only if the check passes.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 export AOC_YEAR="${AOC_YEAR:-2026}"
 : "${AOC_DAY:?Set AOC_DAY}"

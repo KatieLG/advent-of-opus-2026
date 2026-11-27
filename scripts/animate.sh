@@ -3,7 +3,7 @@
 # Run by the GitHub workflow and by `make animate`; both then publish it.
 # Needs the day's solution in solutions/fast/ and Chromium for Playwright.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 export AOC_YEAR="${AOC_YEAR:-2026}"
 : "${AOC_DAY:?Set AOC_DAY}"
