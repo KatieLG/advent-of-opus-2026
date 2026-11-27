@@ -27,11 +27,12 @@ and inputs aren't committed, as Advent of Code asks.
 
 ## Results
 
-Times are from unlock until each part was accepted, with the racer that got there first.
+Each part shows the winning racer's start and the time its answer was accepted (UTC), and the
+time between them. The puzzle unlocks at 05:00:00, so a later start means that racer began late.
 
 <!-- results:start -->
-| Day | Puzzle | Part 1 | Part 2 | Wrong answers | Solution |
-| --- | ------ | ------ | ------ | ------------- | -------- |
+| Day | Puzzle | Part 1 start | Part 1 end | Part 1 time | Part 2 start | Part 2 end | Part 2 time | Wrong answers | Solution |
+| --- | ------ | ------------ | ---------- | ----------- | ------------ | ---------- | ----------- | ------------- | -------- |
 <!-- results:end -->
 
 ## Animations

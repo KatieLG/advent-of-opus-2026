@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import UTC, datetime
 
 from aoclib import ROOT, day_id
 
@@ -16,16 +17,32 @@ def duration(seconds: float | None) -> str:
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
 
 
-def part_cell(part: dict | None) -> str:
+def clock(timestamp: str | None) -> str:
+    """HH:MM:SS UTC, from an ISO timestamp."""
+    return datetime.fromisoformat(timestamp).astimezone(UTC).strftime("%H:%M:%S") if timestamp else "–"
+
+
+def part_cells(part: dict | None, racers: dict) -> str:
+    """Start, end and duration for one part, from the racer that won it.
+
+    The start is when that racer's clock started: 05:00:00 if it was waiting at unlock,
+    so a later start shows the racer began late.
+    """
     if not part:
-        return "–"
-    return f"{duration(part.get('seconds'))} ({part['racer']})"
+        return "– | – | –"
+    started = racers.get(part["racer"], {}).get("started")
+    return (
+        f"{clock(started)} | {clock(part.get('accepted_at'))} "
+        f"| {duration(part.get('seconds'))} ({part['racer']})"
+    )
 
 
 def results_table() -> str:
     rows = [
-        "| Day | Puzzle | Part 1 | Part 2 | Wrong answers | Solution |",
-        "| --- | ------ | ------ | ------ | ------------- | -------- |",
+        "| Day | Puzzle | Part 1 start | Part 1 end | Part 1 time "
+        "| Part 2 start | Part 2 end | Part 2 time | Wrong answers | Solution |",
+        "| --- | ------ | ------------ | ---------- | ----------- "
+        "| ------------ | ---------- | ----------- | ------------- | -------- |",
     ]
     for path in sorted((ROOT / "results").glob("day_*.json")):
         result = json.loads(path.read_text())
@@ -38,9 +55,11 @@ def results_table() -> str:
             for attempt in part.get("attempts", [])
         )
         solution = f"[{name}.py](/solutions/{name}.py)" if (ROOT / "solutions" / f"{name}.py").exists() else "–"
+        racers = result.get("racers", {})
         rows.append(
             f"| {result['day']} | {result.get('title', '')} "
-            f"| {part_cell(parts.get('1'))} | {part_cell(parts.get('2'))} | {wrong} | {solution} |"
+            f"| {part_cells(parts.get('1'), racers)} | {part_cells(parts.get('2'), racers)} "
+            f"| {wrong} | {solution} |"
         )
     return "\n".join(rows)
 
