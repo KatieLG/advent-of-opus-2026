@@ -37,8 +37,9 @@ if __name__ == "__main__":
   and don't hand-roll what a library already does well: use the standard library (`itertools`,
   `functools.cache`, `collections`, `heapq`, `math`, `re`) and `numpy`, `networkx`, `sympy` or
   `z3` when they make the code simpler.
-- **Docstrings:** only where they add something the name and code don't already say, and then 1
-  or 2 lines. Most functions need none. No comments that restate the code.
+- **Docstrings:** give each function a concise one-line docstring, unless its name and signature
+  already make it obvious (`parse`, `part_one` and `part_two` usually are). Use two lines only
+  when one can't say it. No comments that restate the code.
 - **Style:** type hints on signatures, no globals besides constants, no debug output. It must print
   exactly two lines: part 1's answer, then part 2's.
 - **Example:** if the puzzle's example is quick to check, save it as
