@@ -2,12 +2,13 @@ name: Solve
 
 on:
   schedule:
-    # 04:20 UTC, 40 minutes before the 05:00 UTC unlock: scheduled runs are often late,
-    # and off-hour minutes avoid the busiest top-of-the-hour slot.
-    - cron: "20 4 1-12 12 *"
+    # 03:45 UTC, well before the 05:00 UTC unlock: scheduled runs are often late, and
+    # off-hour minutes avoid the busiest top-of-the-hour slot.
+    - cron: "45 3 1-12 12 *"
     # Safety net in case GitHub drops the first run. If the first run is going, this one
-    # queues behind it and then stands down, because the day is already solved.
-    - cron: "40 4 1-12 12 *"
+    # queues behind it and then stands down, because the day is already solved. A manual
+    # run (make solve-github) does the same.
+    - cron: "20 4 1-12 12 *"
   workflow_dispatch:
     inputs:
       year:
@@ -23,7 +24,7 @@ on:
         type: boolean
         default: false
 
-# One run at a time; a second run waits rather than racing the first.
+# One run at a time; a second run waits, then stands down if the day is solved.
 concurrency:
   group: solve
   cancel-in-progress: false
@@ -33,13 +34,13 @@ permissions:
 
 env:
   AOC_SESSION: ${{ secrets.AOC_SESSION }}
-  AOC_RACER: github
+  AOC_RUNNER: github
   FORCE: ${{ inputs.force && '1' || '0' }}
 
 jobs:
   solve:
     runs-on: ubuntu-latest
-    timeout-minutes: 180 # includes up to ~40 minutes of waiting for unlock
+    timeout-minutes: 240 # includes up to ~75 minutes of waiting for unlock
     outputs:
       year: ${{ steps.day.outputs.year }}
       day: ${{ steps.day.outputs.day }}
@@ -73,14 +74,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Race
+      - name: Solve
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: ./race.sh
+        run: ./solve.sh
 
   animate:
     needs: solve
-    if: always() # also when this racer lost or failed: the other may have solved it
+    if: always() # also when this run stood down or failed: an earlier one may have solved it
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -90,7 +91,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main # includes the winning solution, whichever racer pushed it
+          ref: main # includes the solution the solve job just pushed
 
       - name: Set up git
         run: |
@@ -102,7 +103,7 @@ jobs:
         with:
           enable-cache: true
 
-      # Only once both parts are solved (by either racer), and only once per day.
+      # Only once both parts are solved, and only once per day.
       - name: Check whether it's needed
         id: check
         run: uv run tools/status.py --animation || echo "skip=true" >> "$GITHUB_OUTPUT"

@@ -23,31 +23,31 @@ def clock(timestamp: str | None) -> str:
 
 
 def part_row(day: int, title: str, number: str, result: dict) -> str:
-    """One table row for one part, from the racer that won it.
+    """One table row for one part.
 
-    Start is when that racer's clock started: 05:00:00 if it was waiting at unlock, so a
-    later start shows the racer began late. Wrong counts every racer's wrong answers for
-    this part.
+    Part 1 starts when the clock started: 05:00:00 if the run was waiting at unlock, so
+    a later start shows it began late. Part 2 starts when part 1 was accepted, since that
+    is when part 2 appears, so its duration covers part 2 alone.
     """
-    racers = result.get("racers", {})
-    wrong = sum(
-        attempt["outcome"].startswith("WRONG")
-        for info in racers.values()
-        for attempt in info.get("parts", {}).get(number, {}).get("attempts", [])
+    parts = result.get("parts", {})
+    part = parts.get(number, {})
+    wrong = sum(attempt["outcome"].startswith("WRONG") for attempt in part.get("attempts", []))
+    started = result.get("started") if number == "1" else parts.get("1", {}).get("accepted_at")
+    ended = part.get("accepted_at")
+    seconds = (
+        (datetime.fromisoformat(ended) - datetime.fromisoformat(started)).total_seconds()
+        if started and ended
+        else None
     )
-    part = result.get("parts", {}).get(number)
-    if not part:
-        return f"| {day} | {title} | {number} | – | – | – | – | {wrong} |"
-    started = racers.get(part["racer"], {}).get("started")
     return (
-        f"| {day} | {title} | {number} | {duration(part.get('seconds'))} | {part['racer']} "
-        f"| {clock(started)} | {clock(part.get('accepted_at'))} | {wrong} |"
+        f"| {day} | {title} | {number} | {duration(seconds)} | {result.get('runner', '–')} "
+        f"| {clock(started)} | {clock(ended)} | {wrong} |"
     )
 
 
 def results_table() -> str:
     rows = [
-        "| Day | Puzzle | Part | Duration | Winner | Start | End | Wrong |",
+        "| Day | Puzzle | Part | Duration | Ran on | Start | End | Wrong |",
         "| --- | ------ | ---- | -------- | ------ | ----- | --- | ----- |",
     ]
     for path in sorted((ROOT / "results").glob("day_*.json")):

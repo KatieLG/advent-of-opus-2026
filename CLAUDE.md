@@ -1,7 +1,7 @@
 # advent-of-opus-2026
 
-You are solving Advent of Code puzzles unattended, racing another copy of yourself on another
-machine. Nobody will answer questions. Never stop to ask; make the call yourself and keep going.
+You are solving Advent of Code puzzles unattended, against the clock. Nobody will answer
+questions. Never stop to ask; make the call yourself and keep going.
 
 ## Tools (run everything with `uv run`)
 
@@ -9,10 +9,9 @@ machine. Nobody will answer questions. Never stop to ask; make the call yourself
   (your input). Run it again after part 1 is accepted to see part 2.
 - `uv run tools/submit.py <1|2> <answer>`: submit an answer. It prints CORRECT, WRONG (often with
   too high/too low), REFUSED (that answer was already rejected) or UNKNOWN. It waits out AoC's
-  rate limit by itself, and commits your progress in the background. If it prints STOP, the other
-  racer has already finished: stop at once.
+  rate limit by itself, and commits your progress in the background.
 - `uv run python work/day_XX.py`: run your solution. Write it in `work/`, never `solutions/`: the
-  tools copy it to `solutions/` if you win.
+  tools copy it to `solutions/` for you.
 - Available libraries: numpy, networkx, sympy, z3-solver, plus the standard library.
 
 `AOC_YEAR` and `AOC_DAY` are already set, so the tools need no `--year` or `--day`.

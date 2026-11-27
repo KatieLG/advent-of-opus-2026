@@ -16,7 +16,7 @@ The puzzle text is already in `puzzle/day_{{DD}}.md` and your input is in `input
    - Never guess blindly. Each wrong answer costs a growing wait.
 5. Once part 1 is CORRECT, run `uv run tools/fetch.py` to get part 2's text, then extend the same
    file, run it and submit with `uv run tools/submit.py 2 <answer>`.
-6. When part 2 is CORRECT, or any tool prints STOP, stop at once. Don't refactor or tidy the
+6. When part 2 is CORRECT, stop at once. Don't refactor or tidy the
    code, and don't write a summary.
 
 If the input is large or part 2 needs a smarter algorithm, think about complexity before

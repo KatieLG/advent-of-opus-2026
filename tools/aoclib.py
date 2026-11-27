@@ -66,7 +66,7 @@ def request(path: str, data: dict[str, str] | None = None) -> str:
 def check_login(year: int) -> str:
     """Exit early if the session no longer logs in; otherwise return the AoC user name.
 
-    The name is printed before every race, so a mix-up with the personal account shows.
+    The name is printed before every solve, so a mix-up with the personal account shows.
     """
     page = request(f"/{year}")
     if "/auth/logout" not in page:
@@ -88,21 +88,27 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def racer() -> str:
-    """Which racer this is: "github" in CI, "local" on the Mac."""
-    return os.environ.get("AOC_RACER", "local")
+def runner() -> str:
+    """Where this solve runs: "github" in CI, "local" on the Mac."""
+    return os.environ.get("AOC_RUNNER", "local")
 
 
 def state_path(day: int) -> Path:
-    """This racer's own progress. Gitignored: publish.py merges it into results/."""
+    """This run's progress. Gitignored: publish.py copies it into results/."""
     return ROOT / "state" / f"{day_id(day)}.json"
 
 
+def new_state(year: int, day: int) -> dict:
+    return {"year": year, "day": day, "parts": {"1": {"attempts": []}, "2": {"attempts": []}}}
+
+
 def load_state(year: int, day: int) -> dict:
+    """This run's progress, or else the committed results, so a restarted run keeps
+    the parts already accepted."""
     path = state_path(day)
     if path.exists():
         return json.loads(path.read_text())
-    return {"year": year, "day": day, "parts": {"1": {"attempts": []}, "2": {"attempts": []}}}
+    return load_results(year, day) or new_state(year, day)
 
 
 def save_state(state: dict) -> None:
@@ -112,7 +118,7 @@ def save_state(state: dict) -> None:
 
 
 def results_path(day: int) -> Path:
-    """The merged, committed results for a day, across all racers."""
+    """The committed results for a day."""
     return ROOT / "results" / f"{day_id(day)}.json"
 
 
