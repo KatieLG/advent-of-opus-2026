@@ -2,9 +2,14 @@
 # Run a command in a fresh clone of this repo, for `make solve` and `make animate`.
 # Publishing resets its checkout to origin/main, so it must never run in your working copy.
 #
-# Needs the bot account's AoC session in the keychain (never ~/.config/aocd, which is personal):
-#   security add-generic-password -a "$USER" -s advent-of-opus-aoc-session -w
+# Reads two keychain items (see the README): the bot account's AoC session (never
+# ~/.config/aocd, which is personal), and the Claude token GitHub uses, falling back to
+# your normal Claude sign-in without it.
 set -euo pipefail
+
+if token="$(security find-generic-password -a "$USER" -s advent-of-opus-claude-token -w 2> /dev/null)"; then
+  export CLAUDE_CODE_OAUTH_TOKEN="$token"
+fi
 
 repo="$(git -C "$(dirname "$0")/.." remote get-url origin)"
 cache="$HOME/Library/Caches/advent-of-opus-2026"
