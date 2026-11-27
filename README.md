@@ -18,14 +18,17 @@ GitHub repo secrets:
 - `CLAUDE_CODE_OAUTH_TOKEN`: from `claude setup-token`
 - `AOC_SESSION`: the bot's AoC session cookie
 
-Local setup (macOS), storing the secrets in the keychain, then the commands
-(`make help` lists them all):
+Local setup (macOS): store the secrets in the keychain and set up the venv:
 
 ```sh
 security add-generic-password -a "$USER" -s advent-of-opus-claude-token -w
 security add-generic-password -a "$USER" -s advent-of-opus-aoc-session -w
 uv sync
+```
 
+Make commands (`make help` lists them all):
+
+```sh
 make solve-github day=N   # start the GitHub workflow now
 make solve day=N          # solve locally instead
 make clean day=N          # write the clean solution locally
