@@ -6,7 +6,7 @@ force ?= false
 
 help:
 	@echo "make race year=2025 day=1         race locally now, in a fresh clone (redoes solved days)"
-	@echo "make animate year=2025 day=1      have Claude animate a solved day here (not committed)"
+	@echo "make animate year=2025 day=1      have Claude animate a solved day here, then publish it"
 	@echo "make race-github year=2025 day=1  start the GitHub workflow (force=true to redo a solved day)"
 	@echo "make watch                        follow the latest GitHub run"
 	@echo "make fetch day=1                  fetch puzzle text and input into this copy (gitignored)"
@@ -22,10 +22,12 @@ sync:
 	uv sync
 	uv run playwright install chromium
 
-# Runs here, like the GitHub animation job but without publishing. Needs the day's solution
-# in solutions/: after make race, git pull to get it.
+# Runs here, like the GitHub animation job, then commits and pushes the animation and README.
+# Needs the day's solution in solutions/ (after make race, git pull to get it) and no
+# uncommitted changes to tracked files.
 animate: require-day
 	AOC_YEAR=$(year) AOC_DAY=$(day) ./animate.sh
+	AOC_YEAR=$(year) AOC_DAY=$(day) AOC_PUBLISH=1 uv run tools/publish.py --animation
 
 # Runs in a fresh clone, never here: publishing resets its checkout to origin/main.
 race: require-day

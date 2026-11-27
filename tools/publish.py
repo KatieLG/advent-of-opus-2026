@@ -62,7 +62,9 @@ def publish_solve(year: int, day: int) -> str | None:
     name = day_id(day)
     me = racer()
     state = load_state(year, day)
-    results, owner = merge(load_results(year, day), state, me)
+    previous = load_results(year, day) or {}
+    already = previous.get("racers", {}).get(me, {}).get("parts", {})
+    results, owner = merge(previous or None, state, me)
     results_path(day).parent.mkdir(exist_ok=True)
     results_path(day).write_text(json.dumps(results, indent=2) + "\n")
 
@@ -72,8 +74,17 @@ def publish_solve(year: int, day: int) -> str | None:
     update_readme()
 
     git("add", "results", "solutions", "README.md")
-    done = [p for p in ("1", "2") if state["parts"].get(p, {}).get("accepted_at")]
-    return f"Day {day}: part {' and '.join(done) or 'none'} by {me}"
+    # Name only the parts newly accepted since this racer's last publish
+    new = [
+        p
+        for p in ("1", "2")
+        if state["parts"].get(p, {}).get("accepted_at")
+        and not already.get(p, {}).get("accepted_at")
+    ]
+    if not new:
+        return f"Day {day}: update from {me}"
+    late = all(state["parts"][p].get("late") for p in new)
+    return f"Day {day}: part {' and '.join(new)} by {me}" + (" (after the other racer)" if late else "")
 
 
 def publish_animation(day: int) -> str:
@@ -89,6 +100,10 @@ def main() -> None:
     if os.environ.get("AOC_PUBLISH") != "1":
         print("Not publishing: AOC_PUBLISH is not 1 (see this script's docstring).")
         return
+    # Publishing resets tracked files to origin/main. Race clones and CI never have edits of
+    # their own, but make animate runs in your working copy: refuse rather than lose edits.
+    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        raise SystemExit("Not publishing: commit or stash the uncommitted changes here first")
 
     lock_file = ROOT / "state" / ".publish.lock"
     lock_file.parent.mkdir(exist_ok=True)
