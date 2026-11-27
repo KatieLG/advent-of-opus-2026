@@ -23,6 +23,10 @@ on:
         description: Solve and animate again even if already done
         type: boolean
         default: false
+      animate:
+        description: Animate the day once it's solved
+        type: boolean
+        default: true
 
 # One run at a time; a second run waits, then stands down if the day is solved.
 concurrency:
@@ -81,7 +85,9 @@ jobs:
 
   animate:
     needs: solve
-    if: always() # also when this run stood down or failed: an earlier one may have solved it
+    # Also when this run stood down or failed: an earlier one may have solved it. Scheduled
+    # runs have no inputs, so they always animate (inputs.animate would compare null as false).
+    if: always() && github.event.inputs.animate != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:

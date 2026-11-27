@@ -32,7 +32,8 @@ make solve day=N          # solve on the Mac instead
 make animate day=N        # animate a solved day on the Mac
 ```
 
-Add `year=2025` to test on an old puzzle and `force=true` to redo a solved day.
+Add `year=2025` to test on an old puzzle and `force=true` to redo a solved day. On GitHub,
+`animate=false` skips the animation.
 
 ## Results
 
