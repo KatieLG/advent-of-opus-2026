@@ -62,14 +62,14 @@ def results_table() -> str:
 
 def animations() -> str:
     sections = []
-    for gif in sorted((ROOT / "animations").glob("day_*/day_*.gif")):
-        name = gif.stem
+    for webp in sorted((ROOT / "animations").glob("day_*/day_*.webp")):
+        name = webp.stem
         day = int(name.removeprefix("day_"))
         results = ROOT / "results" / f"{name}.json"
         title = json.loads(results.read_text()).get("title", "") if results.exists() else ""
         heading = f"### Day {day:02d}" + (f" - {title}" if title else "")
         sections.append(
-            f'{heading}\n\n<p>\n  <img src="/animations/{name}/{gif.name}" '
+            f'{heading}\n\n<p>\n  <img src="/animations/{name}/{webp.name}" '
             f'alt="Day {day:02d}" width="99%">\n</p>'
         )
     return "\n\n".join(sections) or "_None yet._"

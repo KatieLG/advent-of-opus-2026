@@ -114,12 +114,11 @@ jobs:
         id: check
         run: uv run tools/status.py --animation || echo "skip=true" >> "$GITHUB_OUTPUT"
 
-      - name: Install Python packages, Chromium and ffmpeg
+      - name: Install Python packages and Chromium
         if: steps.check.outputs.skip != 'true'
         run: |
           uv sync
           uv run playwright install --with-deps chromium
-          sudo apt-get install -y ffmpeg
 
       - name: Install Claude Code
         if: steps.check.outputs.skip != 'true'

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Have Claude make the day's animation and record it as animations/day_XX/day_XX.gif.
+# Have Claude make the day's animation and record it as animations/day_XX/day_XX.webp.
 # Run by the GitHub workflow and by `make animate`; both then publish it.
-# Needs the day's solution in solutions/, Chromium for Playwright, and ffmpeg.
+# Needs the day's solution in solutions/ and Chromium for Playwright.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -35,9 +35,9 @@ claude -p "$prompt" \
 uv run tools/summary.py logs/animate.jsonl "Day $AOC_DAY animation" \
   | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
-gif="animations/day_$dd/day_$dd.gif"
-if [ ! -f "$gif" ]; then
-  echo "No GIF was recorded"
+webp="animations/day_$dd/day_$dd.webp"
+if [ ! -f "$webp" ]; then
+  echo "No animation was recorded"
   exit 1
 fi
-echo "Recorded $gif"
+echo "Recorded $webp"

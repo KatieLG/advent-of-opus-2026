@@ -13,7 +13,7 @@ help:
 	@echo "make watch                follow the latest GitHub run"
 	@echo "make fetch day=1          fetch puzzle text and input into this copy (gitignored)"
 	@echo "make status day=1         say whether the day is already solved"
-	@echo "make record day=1         record animations/day_XX/index.html as a GIF"
+	@echo "make record day=1         record animations/day_XX/index.html as a WebP"
 	@echo "make readme               rebuild the README results and animations"
 	@echo "make sync                 install the Python packages and Playwright's Chromium"
 
@@ -44,7 +44,7 @@ status: require-day
 	-uv run tools/status.py --year $(year) --day $(day)
 
 record: require-day
-	uv run tools/record_gif.py --year $(year) --day $(day)
+	uv run tools/record.py --year $(year) --day $(day)
 
 readme:
 	uv run tools/readme.py
