@@ -18,20 +18,21 @@ GitHub repo secrets:
 - `CLAUDE_CODE_OAUTH_TOKEN`: from `claude setup-token`
 - `AOC_SESSION`: the bot's AoC session cookie
 
-The same two in the Mac's keychain, for local runs:
+The same two in the keychain, for local runs:
 
 ```sh
 security add-generic-password -a "$USER" -s advent-of-opus-claude-token -w
 security add-generic-password -a "$USER" -s advent-of-opus-aoc-session -w
 ```
 
-Make commands (`make help` lists them all):
+Local setup and commands (`make help` lists them all):
 
 ```sh
+uv sync
 make solve-github day=N   # start the GitHub workflow now
-make solve day=N          # solve on the Mac instead
-make clean day=N          # write the clean solution on the Mac
-make animate day=N        # animate a solved day on the Mac
+make solve day=N          # solve locally instead
+make clean day=N          # write the clean solution locally
+make animate day=N        # animate a solved day locally
 ```
 
 Add `year=2025` to test on an old puzzle and `force=true` to redo a solved day. On GitHub,
