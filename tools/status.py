@@ -1,8 +1,8 @@
 """Say whether there is work to do for a day. Exit 0 means "go ahead", 1 means "skip".
 
 Default: go ahead unless the committed results already show part 2 accepted, so a
-backup run stands down. With --animation: go ahead only once part 2 is accepted and
-the day isn't animated yet. FORCE=1 always goes ahead.
+backup run stands down. With --clean or --animation: go ahead only once part 2 is
+accepted and that follow-on isn't done yet. FORCE=1 always goes ahead once solved.
 """
 
 import argparse
@@ -14,26 +14,30 @@ from aoclib import load_results, parse_args
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--animation", action="store_true")
+    kind = parser.add_mutually_exclusive_group()
+    kind.add_argument("--clean", action="store_true")
+    kind.add_argument("--animation", action="store_true")
     args = parse_args(__doc__, parser)
 
     results = load_results(args.year, args.day) or {}
     solved = bool(results.get("parts", {}).get("2", {}).get("accepted_at"))
     force = os.environ.get("FORCE") == "1"
 
-    if not args.animation:
+    if not (args.clean or args.animation):
         if solved and not force:
             print(f"Day {args.day} is already solved: nothing to do")
             sys.exit(1)
         print(f"Day {args.day}: solving")
-    elif not solved:
-        print(f"Part 2 of day {args.day} isn't solved: no animation")
+        return
+
+    task, flag = ("clean solution", "clean") if args.clean else ("animation", "animated")
+    if not solved:
+        print(f"Part 2 of day {args.day} isn't solved: no {task}")
         sys.exit(1)
-    elif results.get("animated") and not force:
-        print(f"Day {args.day} is already animated: nothing to do")
+    if results.get(flag) and not force:
+        print(f"Day {args.day} already has its {task}: nothing to do")
         sys.exit(1)
-    else:
-        print(f"Day {args.day} is solved: animating")
+    print(f"Day {args.day} is solved: making its {task}")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Have Claude make the day's animation and record it as animations/day_XX/day_XX.webp.
 # Run by the GitHub workflow and by `make animate`; both then publish it.
-# Needs the day's solution in solutions/ and Chromium for Playwright.
+# Needs the day's solution in solutions/fast/ and Chromium for Playwright.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -9,8 +9,8 @@ export AOC_YEAR="${AOC_YEAR:-2026}"
 : "${AOC_DAY:?Set AOC_DAY}"
 dd="$(printf '%02d' "$AOC_DAY")"
 
-if [ ! -f "solutions/day_$dd.py" ]; then
-  echo "No solutions/day_$dd.py to animate: solve the day first"
+if [ ! -f "solutions/fast/day_$dd.py" ]; then
+  echo "No solutions/fast/day_$dd.py to animate: solve the day first"
   exit 1
 fi
 

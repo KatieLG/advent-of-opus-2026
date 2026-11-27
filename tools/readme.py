@@ -53,9 +53,14 @@ def results_table() -> str:
     for path in sorted((ROOT / "results").glob("day_*.json")):
         result = json.loads(path.read_text())
         name = day_id(result["day"])
-        title = result.get("title", "")
-        if (ROOT / "solutions" / f"{name}.py").exists():
-            title = f"[{title or name}](/solutions/{name}.py)"
+        title = result.get("title", "") or name
+        links = [
+            f"[{kind}](/solutions/{kind}/{name}.py)"
+            for kind in ("fast", "clean")
+            if (ROOT / "solutions" / kind / f"{name}.py").exists()
+        ]
+        if links:
+            title += f" ({' · '.join(links)})"
         rows.extend(part_row(result["day"], title, number, result) for number in ("1", "2"))
     return "\n".join(rows)
 

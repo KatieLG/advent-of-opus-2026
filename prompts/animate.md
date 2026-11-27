@@ -1,4 +1,4 @@
-Advent of Code {{YEAR}} day {{DAY}} is solved: the solution is in `solutions/day_{{DD}}.py`, the
+Advent of Code {{YEAR}} day {{DAY}} is solved: the solution is in `solutions/fast/day_{{DD}}.py`, the
 puzzle text in `puzzle/day_{{DD}}.md` and the input in `inputs/day_{{DD}}.txt`. Now make a short,
 simple but pretty animation of the puzzle for the README. There is no time pressure now: aim for
 something that looks good.

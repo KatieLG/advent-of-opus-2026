@@ -20,9 +20,13 @@ on:
         required: false
         default: ""
       force:
-        description: Solve and animate again even if already done
+        description: Redo the solve, clean solution and animation even if already done
         type: boolean
         default: false
+      clean:
+        description: Write a clean model solution once it's solved
+        type: boolean
+        default: true
       animate:
         description: Animate the day once it's solved
         type: boolean
@@ -83,10 +87,57 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: ./solve.sh
 
+  # The clean and animate jobs run side by side once the solve is done. Each runs also when
+  # the solve stood down or failed, since an earlier run may have solved the day. Scheduled
+  # runs have no inputs, so they always run both (inputs.x would compare null as false).
+  clean:
+    needs: solve
+    if: always() && github.event.inputs.clean != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AOC_YEAR: ${{ needs.solve.outputs.year }}
+      AOC_DAY: ${{ needs.solve.outputs.day }}
+      AOC_PUBLISH: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main # includes the solution the solve job just pushed
+
+      - name: Set up git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      # Only once both parts are solved, and only once per day.
+      - name: Check whether it's needed
+        id: check
+        run: uv run tools/status.py --clean || echo "skip=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install Claude Code
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # Fails, so nothing is published, unless the clean solution gets the accepted answers
+      - name: Write the clean solution with Claude
+        if: steps.check.outputs.skip != 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: ./clean.sh
+
+      - name: Publish clean solution
+        if: steps.check.outputs.skip != 'true'
+        run: uv run tools/publish.py --clean
+
   animate:
     needs: solve
-    # Also when this run stood down or failed: an earlier one may have solved it. Scheduled
-    # runs have no inputs, so they always animate (inputs.animate would compare null as false).
     if: always() && github.event.inputs.animate != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 90

@@ -1,15 +1,18 @@
 # Manual runs. Pass day=N (and year=YYYY for old puzzles), e.g. make solve year=2025 day=1
 year ?= 2026
 force ?= false
+clean ?= true
 animate ?= true
 FORCE := $(if $(filter true,$(force)),1,0)
 
-.PHONY: help sync solve animate solve-github watch fetch status readme record require-day
+.PHONY: help sync solve clean animate solve-github watch fetch status readme record require-day
 
 help:
 	@echo "make solve day=1          solve here, in a fresh clone, and publish (force=true redoes a solved day)"
+	@echo "make clean day=1          write a clean solution for a solved day here, in a fresh clone, and publish"
 	@echo "make animate day=1        animate a solved day here, in a fresh clone, and publish"
-	@echo "make solve-github day=1   start the GitHub workflow (force=true redoes a solved day, animate=false skips the animation)"
+	@echo "make solve-github day=1   start the GitHub workflow (force=true redoes a solved day,"
+	@echo "                          clean=false / animate=false skip the clean solution / animation)"
 	@echo "make watch                follow the latest GitHub run"
 	@echo "make fetch day=1          fetch puzzle text and input into this copy (gitignored)"
 	@echo "make status day=1         say whether the day is already solved"
@@ -24,15 +27,18 @@ sync:
 	uv sync
 	uv run playwright install chromium
 
-# Both run in a fresh clone, never here: publishing resets its checkout to origin/main.
+# These run in a fresh clone, never here: publishing resets its checkout to origin/main.
 solve: require-day
 	AOC_YEAR=$(year) AOC_DAY=$(day) FORCE=$(FORCE) local/in-clone.sh ./solve.sh
+
+clean: require-day
+	AOC_YEAR=$(year) AOC_DAY=$(day) local/in-clone.sh sh -c './clean.sh && uv run tools/publish.py --clean'
 
 animate: require-day
 	AOC_YEAR=$(year) AOC_DAY=$(day) local/in-clone.sh sh -c './animate.sh && uv run tools/publish.py --animation'
 
 solve-github: require-day
-	gh workflow run solve.yml -f year=$(year) -f day=$(day) -f force=$(force) -f animate=$(animate)
+	gh workflow run solve.yml -f year=$(year) -f day=$(day) -f force=$(force) -f clean=$(clean) -f animate=$(animate)
 
 watch:
 	gh run watch "$$(gh run list --workflow solve.yml --limit 1 --json databaseId --jq '.[0].databaseId')"

@@ -4,8 +4,9 @@ Advent of Code 2026, solved unattended by Claude Opus.
 
 Each night a GitHub Actions job waits for the puzzle to unlock (midnight EST). Then Claude
 reads the puzzle, writes a solution and submits both parts with no human involved. Progress is
-committed after each part. Once the day is solved, a second job has Claude make a small three.js
-animation of the puzzle, shown below.
+committed after each part. Once the day is solved, two more jobs follow: one has Claude rewrite
+the rushed solution as a clean model solution, checked against the accepted answers, and the
+other has Claude make a small three.js animation of the puzzle, shown below.
 
 This is an AI experiment, kept separate from my own solutions in
 [AOC2026](https://github.com/KatieLG/AOC2026). It doesn't compete on any human leaderboard.
@@ -29,18 +30,19 @@ Make commands (`make help` lists them all):
 ```sh
 make solve-github day=N   # start the GitHub workflow now
 make solve day=N          # solve on the Mac instead
+make clean day=N          # write the clean solution on the Mac
 make animate day=N        # animate a solved day on the Mac
 ```
 
 Add `year=2025` to test on an old puzzle and `force=true` to redo a solved day. On GitHub,
-`animate=false` skips the animation.
+`clean=false` and `animate=false` skip the clean solution and the animation.
 
 ## Results
 
 One row per part. Start and End are when the part started and when its answer was accepted
 (UTC); part 2 starts when part 1 was accepted. The puzzle unlocks at 05:00:00, so a later part 1
-start means the run began late. Ran on says whether it ran on GitHub or my Mac. Puzzle titles link
-to the solution.
+start means the run began late. Ran on says whether it ran on GitHub or my Mac. Each puzzle links
+to its fast solution, written against the clock, and its clean one.
 
 <!-- results:start -->
 | Day | Puzzle | Part | Duration | Ran on | Start | End | Wrong |
