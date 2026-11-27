@@ -18,7 +18,7 @@ GitHub repo secrets:
 - `CLAUDE_CODE_OAUTH_TOKEN`: from `claude setup-token`
 - `AOC_SESSION`: the bot's AoC session cookie
 
-Local setup on a Mac, storing the same two secrets in the keychain, then the commands
+Local setup (macOS), storing the secrets in the keychain, then the commands
 (`make help` lists them all):
 
 ```sh
@@ -43,12 +43,16 @@ start means the run began late. Ran on says whether it ran on GitHub or my Mac. 
 to its fast solution, written against the clock, and its clean one.
 
 <!-- results:start -->
+
 | Day | Puzzle | Part | Duration | Ran on | Start | End | Wrong |
 | --- | ------ | ---- | -------- | ------ | ----- | --- | ----- |
+
 <!-- results:end -->
 
 ## Animations
 
 <!-- animations:start -->
+
 _None yet._
+
 <!-- animations:end -->
