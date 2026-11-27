@@ -1,0 +1,16 @@
+[project]
+name = "advent-of-opus-2026"
+version = "0.1.0"
+description = "Advent of Code 2026, solved unattended by Claude Opus"
+requires-python = ">=3.13"
+dependencies = [
+    "html2text>=2024.2.26",
+    "networkx>=3.4",
+    "numpy>=2.2",
+    "playwright>=1.49",
+    "sympy>=1.13",
+    "z3-solver>=4.13",
+]
+
+[tool.uv]
+package = false

@@ -1,0 +1,167 @@
+name: Solve
+
+on:
+  schedule:
+    # 04:20 UTC, 40 minutes before the 05:00 UTC unlock: scheduled runs are often late,
+    # and the off-hour minute avoids the busiest top-of-the-hour slot.
+    - cron: "20 4 1-12 12 *"
+  workflow_dispatch:
+    inputs:
+      year:
+        description: Puzzle year
+        default: "2026"
+        required: true
+      day:
+        description: Puzzle day (leave blank for today, in UTC)
+        required: false
+        default: ""
+
+# One run at a time; a second run waits rather than racing the first.
+concurrency:
+  group: solve
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  CLAUDE_MODEL: claude-opus-5-5
+  CLAUDE_EFFORT: medium
+  AOC_SESSION: ${{ secrets.AOC_SESSION }}
+
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180 # includes up to ~40 minutes of waiting for unlock
+    outputs:
+      year: ${{ steps.day.outputs.year }}
+      day: ${{ steps.day.outputs.day }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Pick the day
+        id: day
+        env:
+          INPUT_YEAR: ${{ inputs.year }}
+          INPUT_DAY: ${{ inputs.day }}
+        run: |
+          year="${INPUT_YEAR:-2026}"
+          day="${INPUT_DAY:-$(date -u +%-d)}"
+          printf 'AOC_YEAR=%s\nAOC_DAY=%s\nAOC_DD=%02d\n' "$year" "$day" "$day" >> "$GITHUB_ENV"
+          printf 'year=%s\nday=%s\n' "$year" "$day" >> "$GITHUB_OUTPUT"
+
+      # Everything that doesn't need the puzzle happens before the wait.
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install Python packages
+        run: uv sync
+
+      - name: Install Claude Code
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Wait for unlock
+        run: uv run tools/wait_for_unlock.py
+
+      - name: Fetch puzzle
+        run: uv run tools/fetch.py
+
+      - name: Solve with Claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          mkdir -p logs
+          prompt="$(sed -e "s/{{YEAR}}/$AOC_YEAR/g" -e "s/{{DAY}}/$AOC_DAY/g" -e "s/{{DD}}/$AOC_DD/g" prompts/solve.md)"
+          # The transcript quotes the puzzle, so it goes to a file, not the public job log.
+          claude -p "$prompt" \
+            --model "$CLAUDE_MODEL" \
+            --effort "$CLAUDE_EFFORT" \
+            --permission-mode dontAsk \
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(uv run *)" \
+            --max-turns 150 \
+            --output-format stream-json --verbose \
+            > logs/solve.jsonl
+
+      - name: Summarise
+        if: always()
+        run: uv run tools/summary.py logs/solve.jsonl "Day $AOC_DAY solve" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit solution
+        if: always()
+        run: |
+          uv run tools/readme.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add solutions results README.md
+          git diff --cached --quiet || git commit -m "Day $AOC_DAY: solved by Opus"
+          git pull --rebase
+          git push
+
+  animate:
+    needs: solve
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      AOC_YEAR: ${{ needs.solve.outputs.year }}
+      AOC_DAY: ${{ needs.solve.outputs.day }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }} # the commit the solve job just pushed
+
+      - name: Pad the day
+        run: printf 'AOC_DD=%02d\n' "$AOC_DAY" >> "$GITHUB_ENV"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install Python packages and Chromium
+        run: |
+          uv sync
+          uv run playwright install --with-deps chromium
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install Claude Code
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch puzzle
+        run: uv run tools/fetch.py
+
+      - name: Animate with Claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          mkdir -p logs
+          prompt="$(sed -e "s/{{YEAR}}/$AOC_YEAR/g" -e "s/{{DAY}}/$AOC_DAY/g" -e "s/{{DD}}/$AOC_DD/g" prompts/animate.md)"
+          claude -p "$prompt" \
+            --model "$CLAUDE_MODEL" \
+            --effort high \
+            --permission-mode dontAsk \
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(uv run *)" \
+            --max-turns 120 \
+            --output-format stream-json --verbose \
+            > logs/animate.jsonl
+
+      - name: Summarise
+        if: always()
+        run: uv run tools/summary.py logs/animate.jsonl "Day $AOC_DAY animation" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit animation
+        run: |
+          uv run tools/readme.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add animations README.md
+          git diff --cached --quiet || git commit -m "Day $AOC_DAY: animation by Opus"
+          git pull --rebase
+          git push

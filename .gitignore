@@ -1,0 +1,12 @@
+# Advent of Code asks that puzzle text and inputs are not shared
+inputs/
+puzzle/
+
+# claude -p transcripts and preview frames (they quote the puzzle)
+logs/
+
+.venv/
+__pycache__/
+
+# Ignored globally, but the CI solver needs it
+!CLAUDE.md
