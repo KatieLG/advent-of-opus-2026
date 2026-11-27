@@ -9,7 +9,8 @@
 #   - the Claude token in the keychain:
 #       security add-generic-password -a "$USER" -s advent-of-opus-claude-token -w
 #     (paste the token from `claude setup-token` when asked)
-#   - the AoC session in ~/.config/aocd/token
+#   - the bot account's AoC session in the keychain (never ~/.config/aocd, which is personal):
+#       security add-generic-password -a "$USER" -s advent-of-opus-aoc-session -w
 #   - the Mac awake at 04:59 (see the README)
 set -euo pipefail
 

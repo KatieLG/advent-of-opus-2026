@@ -13,8 +13,7 @@ from aoclib import check_login, now, parse_args, racer, save_state, unlock_time
 def main() -> None:
     args = parse_args(__doc__)
     unlock = unlock_time(args.year, args.day)
-    check_login(args.year)
-    print("Session is logged in", flush=True)
+    print(f"Logged in to AoC as: {check_login(args.year)}", flush=True)
 
     while (remaining := (unlock - now()).total_seconds()) > 0:
         print(f"{remaining:.0f}s until {args.year} day {args.day} unlocks", flush=True)

@@ -4,16 +4,21 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE_URL = "https://adventofcode.com"
 USER_AGENT = os.environ.get("AOC_USER_AGENT", "advent-of-opus-2026 automated solver (urllib)")
-TOKEN_FILE = Path.home() / ".config" / "aocd" / "token"
+# The bot's own AoC account. Deliberately never ~/.config/aocd/token, which holds the
+# personal (non-AI) account: AI answers must never be submitted there.
+KEYCHAIN_ITEM = "advent-of-opus-aoc-session"
 
 
 def parse_args(description: str, parser: argparse.ArgumentParser | None = None) -> argparse.Namespace:
@@ -25,11 +30,22 @@ def parse_args(description: str, parser: argparse.ArgumentParser | None = None) 
     return parser.parse_args()
 
 
+@cache
 def session() -> str:
-    """The AoC session cookie, from AOC_SESSION or the aocd token file."""
-    token = os.environ.get("AOC_SESSION") or (TOKEN_FILE.read_text().strip() if TOKEN_FILE.exists() else "")
+    """The bot account's AoC session cookie: AOC_SESSION in CI, the macOS keychain locally."""
+    token = os.environ.get("AOC_SESSION", "").strip()
+    if not token and shutil.which("security"):
+        found = subprocess.run(
+            ["security", "find-generic-password", "-a", os.environ.get("USER", ""),
+             "-s", KEYCHAIN_ITEM, "-w"],
+            capture_output=True, text=True,
+        )
+        token = found.stdout.strip() if found.returncode == 0 else ""
     if not token:
-        raise SystemExit("Set AOC_SESSION or put the session token in ~/.config/aocd/token")
+        raise SystemExit(
+            "No AoC session for the bot account. Set AOC_SESSION, or store it in the keychain:\n"
+            f'  security add-generic-password -a "$USER" -s {KEYCHAIN_ITEM} -w'
+        )
     return token
 
 
@@ -47,10 +63,16 @@ def request(path: str, data: dict[str, str] | None = None) -> str:
         raise
 
 
-def check_login(year: int) -> None:
-    """Exit early if the session cookie no longer logs in."""
-    if "/auth/logout" not in request(f"/{year}"):
+def check_login(year: int) -> str:
+    """Exit early if the session no longer logs in; otherwise return the AoC user name.
+
+    The name is printed before every race, so a mix-up with the personal account shows.
+    """
+    page = request(f"/{year}")
+    if "/auth/logout" not in page:
         raise SystemExit("The AoC session is not logged in: it has probably expired")
+    user = re.search(r'<div class="user">([^<]*)', page)
+    return user.group(1).strip() if user else "(unknown user)"
 
 
 def day_id(day: int) -> str:

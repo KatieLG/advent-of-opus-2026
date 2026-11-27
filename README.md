@@ -15,12 +15,14 @@ and inputs aren't committed, as Advent of Code asks.
 ## Setup
 
 - **GitHub racer:** repo secrets `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) and
-  `AOC_SESSION`. Runs at 04:20 UTC, with a 04:40 safety net, on 1–12 December.
+  `AOC_SESSION` (the bot's AoC account, separate from my own). Runs at 04:20 UTC, with a 04:40 safety net, on 1–12 December.
 - **Local racer:** a daily Cronbook job at 04:59 that runs `local/race-local.sh`, which does
   nothing outside 1–12 December. It needs:
   - the same Claude token in the keychain:
     `security add-generic-password -a "$USER" -s advent-of-opus-claude-token -w`
-  - the AoC session in `~/.config/aocd/token`
+  - the bot account's AoC session in the keychain:
+    `security add-generic-password -a "$USER" -s advent-of-opus-aoc-session -w`. It never reads
+    `~/.config/aocd`, which belongs to my own non-AI account.
   - the Mac awake and online: `sudo pmset repeat wakeorpoweron MTWRFSU 04:55:00`
 - **Manual runs:** `make help` lists them, for example `make race year=2025 day=1` for a test race
   on the Mac, `make animate year=2025 day=1` to test the animation there, or
