@@ -22,45 +22,41 @@ def clock(timestamp: str | None) -> str:
     return datetime.fromisoformat(timestamp).astimezone(UTC).strftime("%H:%M:%S") if timestamp else "–"
 
 
-def part_cells(part: dict | None, racers: dict) -> str:
-    """Start, end and duration for one part, from the racer that won it.
+def part_row(day: int, title: str, number: str, result: dict) -> str:
+    """One table row for one part, from the racer that won it.
 
-    The start is when that racer's clock started: 05:00:00 if it was waiting at unlock,
-    so a later start shows the racer began late.
+    Start is when that racer's clock started: 05:00:00 if it was waiting at unlock, so a
+    later start shows the racer began late. Wrong counts every racer's wrong answers for
+    this part.
     """
+    racers = result.get("racers", {})
+    wrong = sum(
+        attempt["outcome"].startswith("WRONG")
+        for info in racers.values()
+        for attempt in info.get("parts", {}).get(number, {}).get("attempts", [])
+    )
+    part = result.get("parts", {}).get(number)
     if not part:
-        return "– | – | –"
+        return f"| {day} | {title} | {number} | – | – | – | – | {wrong} |"
     started = racers.get(part["racer"], {}).get("started")
     return (
-        f"{clock(started)} | {clock(part.get('accepted_at'))} "
-        f"| {duration(part.get('seconds'))} ({part['racer']})"
+        f"| {day} | {title} | {number} | {duration(part.get('seconds'))} | {part['racer']} "
+        f"| {clock(started)} | {clock(part.get('accepted_at'))} | {wrong} |"
     )
 
 
 def results_table() -> str:
     rows = [
-        "| Day | Puzzle | Part 1 start | Part 1 end | Part 1 time "
-        "| Part 2 start | Part 2 end | Part 2 time | Wrong answers | Solution |",
-        "| --- | ------ | ------------ | ---------- | ----------- "
-        "| ------------ | ---------- | ----------- | ------------- | -------- |",
+        "| Day | Puzzle | Part | Duration | Winner | Start | End | Wrong |",
+        "| --- | ------ | ---- | -------- | ------ | ----- | --- | ----- |",
     ]
     for path in sorted((ROOT / "results").glob("day_*.json")):
         result = json.loads(path.read_text())
         name = day_id(result["day"])
-        parts = result.get("parts", {})
-        wrong = sum(
-            attempt["outcome"].startswith("WRONG")
-            for info in result.get("racers", {}).values()
-            for part in info.get("parts", {}).values()
-            for attempt in part.get("attempts", [])
-        )
-        solution = f"[{name}.py](/solutions/{name}.py)" if (ROOT / "solutions" / f"{name}.py").exists() else "–"
-        racers = result.get("racers", {})
-        rows.append(
-            f"| {result['day']} | {result.get('title', '')} "
-            f"| {part_cells(parts.get('1'), racers)} | {part_cells(parts.get('2'), racers)} "
-            f"| {wrong} | {solution} |"
-        )
+        title = result.get("title", "")
+        if (ROOT / "solutions" / f"{name}.py").exists():
+            title = f"[{title or name}](/solutions/{name}.py)"
+        rows.extend(part_row(result["day"], title, number, result) for number in ("1", "2"))
     return "\n".join(rows)
 
 
