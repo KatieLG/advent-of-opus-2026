@@ -16,11 +16,14 @@ set -euo pipefail
 # launchd starts jobs with a bare PATH
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 
-year=2026
-if [ "$(date -u +%Y-%m)" != "$year-12" ] || [ "$(date -u +%-d)" -gt 12 ]; then
-  echo "Not race season ($(date -u +%F)): nothing to do"
-  exit 0
+# A manual run (make race) sets AOC_DAY and skips the season check
+if [ -z "${AOC_DAY:-}" ]; then
+  if [ "$(date -u +%Y-%m)" != "2026-12" ] || [ "$(date -u +%-d)" -gt 12 ]; then
+    echo "Not race season ($(date -u +%F)): nothing to do"
+    exit 0
+  fi
 fi
+export AOC_YEAR="${AOC_YEAR:-2026}"
 
 for tool in git uv claude; do
   command -v "$tool" > /dev/null || { echo "Missing $tool on PATH"; exit 1; }
@@ -42,4 +45,4 @@ find "$cache" -mindepth 1 -maxdepth 1 -type d -mtime +3 -exec rm -rf {} +
 
 git clone --quiet --depth 1 "$repo" "$run_dir"
 echo "Racing in $run_dir"
-AOC_RACER=local AOC_YEAR="$year" exec "$run_dir/race.sh"
+AOC_RACER=local exec "$run_dir/race.sh"
