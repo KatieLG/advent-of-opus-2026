@@ -2,6 +2,10 @@
 inputs/
 puzzle/
 
+# Each racer's own progress and code; publish.py merges them into results/ and solutions/
+state/
+work/
+
 # claude -p transcripts and preview frames (they quote the puzzle)
 logs/
 

@@ -16,6 +16,12 @@ def duration(seconds: float | None) -> str:
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
 
 
+def part_cell(part: dict | None) -> str:
+    if not part:
+        return "–"
+    return f"{duration(part.get('seconds'))} ({part['racer']})"
+
+
 def results_table() -> str:
     rows = [
         "| Day | Puzzle | Part 1 | Part 2 | Wrong answers | Solution |",
@@ -24,14 +30,17 @@ def results_table() -> str:
     for path in sorted((ROOT / "results").glob("day_*.json")):
         result = json.loads(path.read_text())
         name = day_id(result["day"])
-        parts = result["parts"]
+        parts = result.get("parts", {})
         wrong = sum(
-            a["outcome"].startswith("WRONG") for part in parts.values() for a in part["attempts"]
+            attempt["outcome"].startswith("WRONG")
+            for info in result.get("racers", {}).values()
+            for part in info.get("parts", {}).values()
+            for attempt in part.get("attempts", [])
         )
+        solution = f"[{name}.py](/solutions/{name}.py)" if (ROOT / "solutions" / f"{name}.py").exists() else "–"
         rows.append(
             f"| {result['day']} | {result.get('title', '')} "
-            f"| {duration(parts['1'].get('seconds'))} | {duration(parts['2'].get('seconds'))} "
-            f"| {wrong} | [{name}.py](/solutions/{name}.py) |"
+            f"| {part_cell(parts.get('1'))} | {part_cell(parts.get('2'))} | {wrong} | {solution} |"
         )
     return "\n".join(rows)
 
@@ -56,7 +65,7 @@ def replace_block(text: str, marker: str, content: str) -> str:
     return re.sub(pattern, lambda m: m.group(1) + content + m.group(2), text, flags=re.DOTALL)
 
 
-def main() -> None:
+def update_readme() -> None:
     text = README.read_text()
     text = replace_block(text, "results", results_table())
     text = replace_block(text, "animations", animations())
@@ -64,4 +73,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    update_readme()

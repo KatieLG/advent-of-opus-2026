@@ -2,17 +2,30 @@
 
 Advent of Code 2026, solved unattended by Claude Opus.
 
-Each night a GitHub Actions job waits for the puzzle to unlock (midnight EST). Then `claude -p`
-reads the puzzle, writes a solution and submits both parts with no human involved. Once both parts
-are accepted, a second job has Claude make a small three.js animation of the puzzle, shown below.
+Each night two copies of Claude race each other: one in GitHub Actions and one on my Mac. Each
+waits for the puzzle to unlock (midnight EST). Then `claude -p` reads the puzzle, writes a solution
+and submits both parts with no human involved. Progress is committed after each part, and the
+earliest accepted time and solution win. Once the day is solved, a second job has Claude make a
+small three.js animation of the puzzle, shown below.
 
 This is an AI experiment, kept separate from my own solutions in
 [AOC2026](https://github.com/KatieLG/AOC2026). It doesn't compete on any leaderboard. Puzzle text
 and inputs aren't committed, as Advent of Code asks.
 
+## Setup
+
+- **GitHub racer:** repo secrets `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) and
+  `AOC_SESSION`. Runs at 04:20 UTC, with a 04:40 safety net, on 1–12 December.
+- **Local racer:** a daily Cronbook job at 04:59 that runs `local/race-local.sh`, which does
+  nothing outside 1–12 December. It needs:
+  - the same Claude token in the keychain:
+    `security add-generic-password -a "$USER" -s advent-of-opus-claude-token -w`
+  - the AoC session in `~/.config/aocd/token`
+  - the Mac awake and online: `sudo pmset repeat wakeorpoweron MTWRFSU 04:55:00`
+
 ## Results
 
-Times are from unlock until each part was accepted.
+Times are from unlock until each part was accepted, with the racer that got there first.
 
 <!-- results:start -->
 | Day | Puzzle | Part 1 | Part 2 | Wrong answers | Solution |

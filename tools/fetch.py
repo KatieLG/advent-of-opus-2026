@@ -10,7 +10,7 @@ import urllib.error
 
 import html2text
 
-from aoclib import ROOT, day_id, load_results, parse_args, request, save_results
+from aoclib import ROOT, day_id, load_state, parse_args, request, save_state
 
 RETRY_SECONDS = 2
 RETRY_FOR_SECONDS = 90
@@ -46,9 +46,9 @@ def main() -> None:
     print(f"Puzzle text ({parts} part{'s' if parts != 1 else ''} visible): {puzzle_file}")
 
     if title := re.search(r"--- Day \d+: (.*?) ---", html):
-        results = load_results(args.year, args.day)
-        results["title"] = title.group(1)
-        save_results(results)
+        state = load_state(args.year, args.day)
+        state["title"] = title.group(1)
+        save_state(state)
 
     input_file = ROOT / "inputs" / f"{name}.txt"
     if not input_file.exists():

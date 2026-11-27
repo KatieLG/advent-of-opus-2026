@@ -66,21 +66,41 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def results_path(day: int) -> Path:
-    return ROOT / "results" / f"{day_id(day)}.json"
+def racer() -> str:
+    """Which racer this is: "github" in CI, "local" on the Mac."""
+    return os.environ.get("AOC_RACER", "local")
 
 
-def load_results(year: int, day: int) -> dict:
-    path = results_path(day)
+def state_path(day: int) -> Path:
+    """This racer's own progress. Gitignored: publish.py merges it into results/."""
+    return ROOT / "state" / f"{day_id(day)}.json"
+
+
+def load_state(year: int, day: int) -> dict:
+    path = state_path(day)
     if path.exists():
         return json.loads(path.read_text())
     return {"year": year, "day": day, "parts": {"1": {"attempts": []}, "2": {"attempts": []}}}
 
 
-def save_results(results: dict) -> None:
-    path = results_path(results["day"])
+def save_state(state: dict) -> None:
+    path = state_path(state["day"])
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(results, indent=2) + "\n")
+    path.write_text(json.dumps(state, indent=2) + "\n")
+
+
+def results_path(day: int) -> Path:
+    """The merged, committed results for a day, across all racers."""
+    return ROOT / "results" / f"{day_id(day)}.json"
+
+
+def load_results(year: int, day: int) -> dict | None:
+    """The committed results for this day, ignoring any left over from another year's test run."""
+    path = results_path(day)
+    if not path.exists():
+        return None
+    results = json.loads(path.read_text())
+    return results if results.get("year") == year else None
 
 
 def answers_on_page(html: str) -> list[str]:
