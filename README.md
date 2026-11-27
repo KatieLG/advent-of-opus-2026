@@ -18,7 +18,7 @@ GitHub repo secrets:
 - `CLAUDE_CODE_OAUTH_TOKEN`: from `claude setup-token`
 - `AOC_SESSION`: the bot's AoC session cookie
 
-The same two in the keychain, for local runs:
+The same two in the keychain, for local runs (macOS only):
 
 ```sh
 security add-generic-password -a "$USER" -s advent-of-opus-claude-token -w
