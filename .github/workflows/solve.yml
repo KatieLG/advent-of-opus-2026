@@ -2,13 +2,13 @@ name: Solve
 
 on:
   schedule:
-    # 03:45 UTC, well before the 05:00 UTC unlock: scheduled runs are often late, and
+    # 04:45 UTC, before the 05:00 UTC unlock: scheduled runs are often late, and
     # off-hour minutes avoid the busiest top-of-the-hour slot.
-    - cron: "45 3 1-12 12 *"
+    - cron: "45 4 1-12 12 *"
     # Safety net in case GitHub drops the first run. If the first run is going, this one
     # queues behind it and then stands down, because the day is already solved. A manual
     # run (make solve-github) does the same.
-    - cron: "20 4 1-12 12 *"
+    - cron: "55 4 1-12 12 *"
   workflow_dispatch:
     inputs:
       year:
@@ -48,7 +48,7 @@ env:
 jobs:
   solve:
     runs-on: ubuntu-latest
-    timeout-minutes: 240 # includes up to ~75 minutes of waiting for unlock
+    timeout-minutes: 240 # includes up to ~15 minutes of waiting for unlock
     outputs:
       year: ${{ steps.day.outputs.year }}
       day: ${{ steps.day.outputs.day }}
