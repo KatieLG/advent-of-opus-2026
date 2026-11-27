@@ -23,7 +23,8 @@ and inputs aren't committed, as Advent of Code asks.
   - the AoC session in `~/.config/aocd/token`
   - the Mac awake and online: `sudo pmset repeat wakeorpoweron MTWRFSU 04:55:00`
 - **Manual runs:** `make help` lists them, for example `make race year=2025 day=1` for a test race
-  on the Mac, or `make race-github year=2025 day=1` to start the workflow.
+  on the Mac, `make animate year=2025 day=1` to test the animation there, or
+  `make race-github year=2025 day=1` to start the workflow.
 
 ## Results
 

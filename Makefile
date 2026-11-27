@@ -2,23 +2,30 @@
 year ?= 2026
 force ?= false
 
-.PHONY: help sync race race-github watch fetch status readme record require-day
+.PHONY: help sync race race-github animate watch fetch status readme record require-day
 
 help:
 	@echo "make race year=2025 day=1         race locally now, in a fresh clone (redoes solved days)"
+	@echo "make animate year=2025 day=1      have Claude animate a solved day here (not committed)"
 	@echo "make race-github year=2025 day=1  start the GitHub workflow (force=true to redo a solved day)"
 	@echo "make watch                        follow the latest GitHub run"
 	@echo "make fetch day=1                  fetch puzzle text and input into this copy (gitignored)"
 	@echo "make status day=1                 say whether the day is already solved"
 	@echo "make record day=1                 record animations/day_XX/index.html as a GIF"
 	@echo "make readme                       rebuild the README results and animations"
-	@echo "make sync                         install the Python packages"
+	@echo "make sync                         install the Python packages and Playwright's Chromium"
 
 require-day:
 	@if [ -z "$(day)" ]; then echo "Pass day=N, e.g. make $(MAKECMDGOALS) day=1"; exit 1; fi
 
 sync:
 	uv sync
+	uv run playwright install chromium
+
+# Runs here, like the GitHub animation job but without publishing. Needs the day's solution
+# in solutions/: after make race, git pull to get it.
+animate: require-day
+	AOC_YEAR=$(year) AOC_DAY=$(day) ./animate.sh
 
 # Runs in a fresh clone, never here: publishing resets its checkout to origin/main.
 race: require-day
