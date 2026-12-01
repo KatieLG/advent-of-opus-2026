@@ -46,16 +46,14 @@ start means the run began late. Ran on says whether it ran on GitHub or my Mac. 
 to its fast solution, written against the clock, and its clean one.
 
 <!-- results:start -->
-
 | Day | Puzzle | Part | Duration | Ran on | Start | End | Wrong |
 | --- | ------ | ---- | -------- | ------ | ----- | --- | ----- |
-
+| 1 | Dusty Shed ([fast](/solutions/fast/day_01.py)) | 1 | 0:09 | github | 05:00:00 | 05:00:08 | 0 |
+| 1 | Dusty Shed ([fast](/solutions/fast/day_01.py)) | 2 | – | github | 05:00:08 | – | 0 |
 <!-- results:end -->
 
 ## Animations
 
 <!-- animations:start -->
-
 _None yet._
-
 <!-- animations:end -->
