@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0f131c; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; font-family: "Helvetica Neue", Arial, sans-serif; }
+  canvas { display: block; }
+  .label {
+    position: absolute; transform: translate(-50%, -100%);
+    font-size: 13px; font-weight: 600; letter-spacing: 0.3px; white-space: nowrap;
+    padding: 3px 7px; border-radius: 4px; background: rgba(15, 19, 28, 0.82);
+    opacity: 0;
+  }
+  .label span { font-weight: 400; opacity: 0.75; }
+  .caption {
+    position: absolute; left: 24px; font-size: 14px; letter-spacing: 0.4px; opacity: 0;
+  }
+  .caption b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; }
+  #info { position: absolute; right: 24px; bottom: 18px; font-size: 12px; color: #8b93a6; letter-spacing: 0.4px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div id="cap1" class="caption" style="top:18px;color:#f0c063"><b style="background:#f0c063"></b>most common IDs</div>
+  <div id="cap2" class="caption" style="top:42px;color:#6cc6c4"><b style="background:#6cc6c4"></b>least common IDs</div>
+  <div id="info"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const D = window.DAY1;
+const W = 800, H = 450, N = 160;
+const COLS = 25, ROWS = Math.ceil(D.counts.length / COLS);
+const SP = 1.0, CH = 0.42;           // grid spacing, crate height
+
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0f131c');
+
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 200);
+camera.position.set(0, 30, 21);
+camera.lookAt(0, 0, 0.9);
+camera.updateMatrixWorld();
+
+scene.add(new THREE.HemisphereLight('#c9d4ff', '#2a2018', 0.9));
+const sun = new THREE.DirectionalLight('#fff1dc', 1.9);
+sun.position.set(-12, 22, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 16, bottom: -16, near: 1, far: 60 });
+sun.shadow.bias = -0.0008;
+sun.shadow.radius = 4;
+scene.add(sun);
+
+// floor
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(31, 26),
+  new THREE.MeshStandardMaterial({ color: '#1a202c', roughness: 1 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// crate positions
+const cellPos = i => {
+  const c = i % COLS, r = Math.floor(i / COLS);
+  return [(c - (COLS - 1) / 2) * SP, (r - (ROWS - 1) / 2) * SP];
+};
+const crates = [];   // {cell, level}
+D.counts.forEach((n, cell) => { for (let l = 0; l < n; l++) crates.push({ cell, level: l }); });
+
+const geo = new RoundedBoxGeometry(0.8, CH - 0.04, 0.8, 2, 0.06);
+const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.0 });
+const mesh = new THREE.InstancedMesh(geo, mat, crates.length);
+mesh.castShadow = true;
+mesh.receiveShadow = true;
+scene.add(mesh);
+
+// palette
+const BASE = [new THREE.Color('#b39876'), new THREE.Color('#a88d6c')];
+const DIM = new THREE.Color('#353b49');
+const GOLD = new THREE.Color('#f0c063');
+const TEAL = new THREE.Color('#5fc4c2');
+
+const topCells = new Map(D.top.map(t => [t[0], t]));
+const botCells = new Map(D.bottom.map(t => [t[0], t]));
+
+// labels
+const labels = [];
+for (const [list, color] of [[D.top, '#f0c063'], [D.bottom, '#6cc6c4']]) {
+  for (const [cell, id, n] of list) {
+    const el = document.createElement('div');
+    el.className = 'label';
+    el.style.color = color;
+    el.innerHTML = `${id} <span>×${n}</span>`;
+    wrap.appendChild(el);
+    const [x, z] = cellPos(cell);
+    const v = new THREE.Vector3(x, n * CH + 0.35, z).project(camera);
+    el.style.left = ((v.x + 1) / 2 * W).toFixed(1) + 'px';
+    el.style.top = ((1 - v.y) / 2 * H).toFixed(1) + 'px';
+    labels.push({ el, top: list === D.top });
+  }
+}
+const info = document.getElementById('info');
+info.textContent = `${D.total} containers · ${D.counts.length} distinct IDs`;
+const cap1 = document.getElementById('cap1'), cap2 = document.getElementById('cap2');
+
+const clamp = x => Math.min(1, Math.max(0, x));
+const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+// timeline (frames)
+const DROP0 = 8, LAYER_GAP = 6, DROP_LEN = 10, STAGGER = 5;
+const HI1 = 66, HI2 = 98, HI_LEN = 16;
+
+const m4 = new THREE.Matrix4(), col = new THREE.Color();
+const q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3();
+const zero = new THREE.Vector3(0, 0, 0), sv = new THREE.Vector3();
+const FLAT = 0.82;   // how far the other stacks sink once the picks are lit
+
+window.renderFrame = function (f) {
+  const a1 = smooth((f - HI1) / HI_LEN);         // top-3 highlight
+  const a2 = smooth((f - HI2) / HI_LEN);         // bottom-3 highlight
+  const dim = a1 * 0.9;
+
+  crates.forEach((c, k) => {
+    const [x, z] = cellPos(c.cell);
+    const cc = c.cell % COLS, rr = Math.floor(c.cell / COLS);
+    const start = DROP0 + c.level * LAYER_GAP + STAGGER * ((cc + rr) / (COLS + ROWS - 2));
+    const t = (f - start) / DROP_LEN;
+    const p = easeOut(t);
+    const isTop = topCells.has(c.cell), isBot = botCells.has(c.cell);
+    const sy = isTop ? 1 : 1 - FLAT * a1 * (isBot ? 1 - a2 : 1);
+    const y = (c.level * CH + CH / 2) * sy + (1 - p) * 2.2;
+    pos.set(x, y, z);
+    sv.set(1, sy, 1);
+    m4.compose(pos, q, t <= 0 ? zero : sv);
+    mesh.setMatrixAt(k, m4);
+
+    col.copy(BASE[c.level % 2]);
+    if (isTop) col.lerp(GOLD, a1);
+    else if (isBot) col.lerp(DIM, dim * (1 - a2)).lerp(TEAL, a2);
+    else col.lerp(DIM, dim);
+    mesh.setColorAt(k, col);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor.needsUpdate = true;
+
+  const l1 = smooth((f - HI1 - 8) / 12), l2 = smooth((f - HI2 - 8) / 12);
+  for (const L of labels) L.el.style.opacity = (L.top ? l1 : l2).toFixed(3);
+  cap1.style.opacity = l1.toFixed(3);
+  cap2.style.opacity = l2.toFixed(3);
+  info.style.opacity = smooth((f - 2) / 14).toFixed(3);
+
+  renderer.render(scene, camera);
+};
+
+window.FRAME_COUNT = N;
+window.renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>

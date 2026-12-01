@@ -55,5 +55,9 @@ to its fast solution, written against the clock, and its clean one.
 ## Animations
 
 <!-- animations:start -->
-_None yet._
+### Day 01 - Dusty Shed
+
+<p>
+  <img src="/animations/day_01/day_01.webp" alt="Day 01" width="99%">
+</p>
 <!-- animations:end -->
