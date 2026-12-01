@@ -7,3 +7,7 @@ print(m[:5])
 p=1
 for k,_ in m[:3]: p*=k
 print(p)
+print(m[-6:])
+p=1
+for k,_ in m[-3:]: p*=k
+print(p)

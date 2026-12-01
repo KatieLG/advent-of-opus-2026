@@ -49,7 +49,7 @@ to its fast solution, written against the clock, and its clean one.
 | Day | Puzzle | Part | Duration | Ran on | Start | End | Wrong |
 | --- | ------ | ---- | -------- | ------ | ----- | --- | ----- |
 | 1 | Dusty Shed ([fast](/solutions/fast/day_01.py)) | 1 | 0:09 | github | 05:00:00 | 05:00:08 | 0 |
-| 1 | Dusty Shed ([fast](/solutions/fast/day_01.py)) | 2 | – | github | 05:00:08 | – | 0 |
+| 1 | Dusty Shed ([fast](/solutions/fast/day_01.py)) | 2 | 0:07 | github | 05:00:08 | 05:00:16 | 0 |
 <!-- results:end -->
 
 ## Animations
