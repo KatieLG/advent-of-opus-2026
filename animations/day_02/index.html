@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0f131c; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; font-family: "Helvetica Neue", Arial, sans-serif; color: #d9dde6; }
+  canvas { display: block; }
+  .panel { position: absolute; width: 200px; }
+  .panel h3 { margin: 0 0 3px; font-size: 15px; font-weight: 600; letter-spacing: 0.3px; color: #e6e9f0; }
+  .panel .sub { font-size: 11.5px; color: #8b93a6; line-height: 1.35; margin-bottom: 12px; }
+  .hops { font-size: 15px; font-weight: 600; line-height: 1.6; }
+  .hops span { opacity: 0; }
+  .row { font-size: 14px; line-height: 1.75; opacity: 0; white-space: nowrap; }
+  .row b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 9px; vertical-align: 0; }
+  .row i { font-style: normal; color: #8b93a6; }
+  .total { font-size: 15px; font-weight: 600; margin-top: 8px; opacity: 0; color: #f3ead8; }
+  .total i { font-style: normal; font-weight: 400; font-size: 12px; color: #8b93a6; margin-right: 6px; }
+  #foot { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 11.5px; color: #6d7488; letter-spacing: 0.3px; }
+  .st { position: absolute; transform: translate(-50%, -50%); font-size: 13px; font-weight: 700; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div id="left" class="panel" style="left:26px; top:150px;">
+    <h3>program as written</h3>
+    <div class="sub">each hop runs to the next<br>waypoint of the instruction's colour</div>
+    <div class="hops" id="hops"></div>
+    <div class="total" id="tot1"><i>total</i>3914</div>
+  </div>
+  <div id="right" class="panel" style="left:604px; top:110px;">
+    <h3>greedy rearrangement</h3>
+    <div class="sub">always take the longest hop:<br>use up a colour with full laps</div>
+    <div id="rows"></div>
+    <div class="total" id="tot2"><i>total</i>6451</div>
+  </div>
+  <div id="foot">columns: instructions of each colour in the program</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+const D = window.DAY2;
+const W = 800, H = 450, N = 200;
+const R = 2.55;                 // ring radius
+const COL_R = R + 1.0;          // radius of the instruction columns
+const MAX_H = 2.1;
+const PAL = ['#e07a6a', '#e9a35f', '#e6cd6f', '#86c08a', '#6fa5d8', '#a98ad2'];
+
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0f131c');
+
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 200);
+camera.position.set(0, 9.6, 10.2);
+camera.lookAt(0, 0.55, 0.15);
+camera.updateMatrixWorld();
+
+scene.add(new THREE.HemisphereLight('#c9d4ff', '#2a2018', 0.95));
+const sun = new THREE.DirectionalLight('#fff1dc', 1.8);
+sun.position.set(-7, 14, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 });
+sun.shadow.bias = -0.0008;
+sun.shadow.radius = 4;
+scene.add(sun);
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(80, 80),
+  new THREE.ShadowMaterial({ color: '#000000', opacity: 0.45 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// track
+const track = new THREE.Mesh(
+  new THREE.TorusGeometry(R, 0.045, 10, 160),
+  new THREE.MeshStandardMaterial({ color: '#384257', roughness: 0.8 })
+);
+track.rotation.x = Math.PI / 2;
+track.position.y = 0.03;
+track.receiveShadow = true;
+scene.add(track);
+
+const at = (u, r) => {
+  const a = u * Math.PI / 3;
+  return [r * Math.sin(a), -r * Math.cos(a)];
+};
+
+// waypoints and instruction columns
+const padGeo = new THREE.CylinderGeometry(0.3, 0.33, 0.1, 40);
+const baseGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.04, 40);
+const colGeo = new THREE.CylinderGeometry(0.27, 0.27, 1, 40);
+colGeo.translate(0, 0.5, 0);
+const columns = [];
+const full = D.counts.map(c => 0.0 + MAX_H * c / Math.max(...D.counts));
+for (let k = 0; k < 6; k++) {
+  const color = new THREE.Color(PAL[k]);
+  const [x, z] = at(k, R);
+  const pad = new THREE.Mesh(padGeo, new THREE.MeshStandardMaterial({
+    color, roughness: 0.55, emissive: color, emissiveIntensity: 0.12 }));
+  pad.position.set(x, 0.05, z);
+  pad.receiveShadow = true;
+  scene.add(pad);
+
+  const [cx, cz] = at(k, COL_R);
+  const base = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({
+    color: color.clone().lerp(new THREE.Color('#171c27'), 0.72), roughness: 0.9 }));
+  base.position.set(cx, 0.02, cz);
+  base.receiveShadow = true;
+  scene.add(base);
+
+  const col = new THREE.Mesh(colGeo, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
+  col.position.set(cx, 0.02, cz);
+  col.castShadow = true;
+  col.receiveShadow = true;
+  scene.add(col);
+  columns.push(col);
+
+  // station letter, just inside the ring
+  const [lx, lz] = at(k, R - 0.8);
+  const v = new THREE.Vector3(lx, 0.05, lz).project(camera);
+  const el = document.createElement('div');
+  el.className = 'st';
+  el.style.color = PAL[k];
+  el.textContent = D.colors[k];
+  el.style.left = ((v.x + 1) / 2 * W).toFixed(1) + 'px';
+  el.style.top = ((1 - v.y) / 2 * H).toFixed(1) + 'px';
+  wrap.appendChild(el);
+}
+
+// robot
+const robot = new THREE.Group();
+const body = new THREE.Mesh(
+  new THREE.SphereGeometry(0.24, 40, 24),
+  new THREE.MeshStandardMaterial({ color: '#f3ead8', roughness: 0.45 })
+);
+body.castShadow = true;
+robot.add(body);
+scene.add(robot);
+
+// panels
+const hopsEl = document.getElementById('hops');
+const hopSpans = D.firstHops.map(([k, d], i) => {
+  const s = document.createElement('span');
+  s.innerHTML = (i ? '<i style="color:#6d7488;font-weight:400"> + </i>' : '') +
+    `<span style="opacity:1;color:${PAL[k]}">${d}</span>`;
+  hopsEl.appendChild(s);
+  return s;
+});
+const more = document.createElement('span');
+more.innerHTML = '<i style="color:#6d7488;font-weight:400"> + …</i>';
+hopsEl.appendChild(more);
+
+const rowsEl = document.getElementById('rows');
+const rows = D.greedy.map(([k, hop, laps]) => {
+  const el = document.createElement('div');
+  el.className = 'row';
+  el.innerHTML = `<b style="background:${PAL[k]}"></b>` +
+    (hop ? `${hop} <i>+</i> ` : '') + `${laps} <i>×</i> 6`;
+  rowsEl.appendChild(el);
+  return el;
+});
+const tot1 = document.getElementById('tot1'), tot2 = document.getElementById('tot2');
+const left = document.getElementById('left'), right = document.getElementById('right');
+const foot = document.getElementById('foot');
+
+const clamp = x => Math.min(1, Math.max(0, x));
+const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const ease = x => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+
+// ---- timeline ----
+// act 1: the first few hops of the program as written
+const hops1 = [];
+{
+  let t = 12, u = 0;
+  for (const [, d] of D.firstHops) {
+    const len = 5 + 1.6 * d;
+    hops1.push({ t0: t, t1: t + len, u0: u, u1: u + d });
+    t += len + 2; u += d;
+  }
+}
+const END1 = hops1[hops1.length - 1].t1;
+// act 2: greedy, one continuous run: (entering hop + one symbolic lap) per colour
+const A2_0 = END1 + 16, A2_1 = A2_0 + 94, ACC = 10;
+const segs = [];
+{
+  let u = 0;
+  for (const [k, hop] of D.greedy) {
+    const lap0 = u + hop;
+    segs.push({ k, lap0, lap1: lap0 + 6 });
+    u = lap0 + 6;
+  }
+}
+const L2 = segs[segs.length - 1].lap1;
+const trap = t => {           // units travelled, trapezoidal speed profile
+  const T = A2_1 - A2_0, v = L2 / (T - ACC);
+  if (t <= 0) return 0;
+  if (t >= T) return L2;
+  if (t < ACC) return 0.5 * v * t * t / ACC;
+  if (t < T - ACC) return 0.5 * v * ACC + v * (t - ACC);
+  return L2 - 0.5 * v * (T - t) * (T - t) / ACC;
+};
+const frameAtUnit = u => {    // invert trap (coarse search is fine)
+  for (let f = 0; f <= A2_1 - A2_0; f += 0.25) if (trap(f) >= u - 1e-6) return A2_0 + f;
+  return A2_1;
+};
+segs.forEach(s => { s.fEnd = frameAtUnit(s.lap1); });
+
+window.renderFrame = function (f) {
+  // columns rise at the start, then drain during the greedy laps
+  const grow = ease(f / 14);
+  const u2 = trap(f - A2_0);
+  for (let k = 0; k < 6; k++) {
+    let frac = 1;
+    const s = segs.find(s => s.k === k);
+    if (s) frac = 1 - clamp((u2 - s.lap0) / 6);
+    const h = full[k] * grow * frac;
+    columns[k].scale.set(1, Math.max(h, 0.0001), 1);
+    columns[k].visible = h > 0.002;
+  }
+
+  // robot position along the ring
+  let u = 0, lift = 0;
+  if (f < A2_0) {
+    for (const h of hops1) {
+      if (f >= h.t1) u = h.u1;
+      else if (f > h.t0) {
+        const p = (f - h.t0) / (h.t1 - h.t0);
+        u = h.u0 + (h.u1 - h.u0) * ease(p);
+        lift = 0.32 * Math.sin(Math.PI * clamp(p));
+        break;
+      } else break;
+    }
+  } else {
+    u = u2;
+    const p = clamp((f - A2_0) / (A2_1 - A2_0));
+    lift = 0.06 * Math.sin(Math.PI * p);
+  }
+  const [x, z] = at(u, R);
+  const appear = ease((f - 2) / 10);
+  robot.position.set(x, 0.1 + 0.24 * appear + lift, z);
+  robot.scale.setScalar(Math.max(appear, 0.0001));
+
+  // left panel
+  left.style.opacity = smooth((f - 4) / 10).toFixed(3);
+  foot.style.opacity = smooth((f - 6) / 10).toFixed(3);
+  hops1.forEach((h, i) => { hopSpans[i].style.opacity = smooth((f - h.t1 + 2) / 6).toFixed(3); });
+  more.style.opacity = smooth((f - END1 - 2) / 6).toFixed(3);
+  tot1.style.opacity = smooth((f - END1 - 6) / 8).toFixed(3);
+
+  // right panel
+  right.style.opacity = smooth((f - END1 - 12) / 10).toFixed(3);
+  segs.forEach((s, i) => { rows[i].style.opacity = smooth((f - s.fEnd + 2) / 6).toFixed(3); });
+  tot2.style.opacity = smooth((f - A2_1 - 4) / 8).toFixed(3);
+
+  renderer.render(scene, camera);
+};
+
+window.FRAME_COUNT = N;
+window.renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>
