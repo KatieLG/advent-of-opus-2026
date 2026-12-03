@@ -50,10 +50,30 @@ def mark_done(year: int, day: int, flag: str) -> None:
         write_results(results)
 
 
-def publish_solve(year: int, day: int) -> str:
-    """Write the results and solution; return the commit message."""
+def stale(state: dict, committed: dict) -> list[str]:
+    """Parts the committed results have accepted but this run's state hasn't."""
+    return [
+        p
+        for p, part in committed.get("parts", {}).items()
+        if part.get("accepted_at") and not state["parts"].get(p, {}).get("accepted_at")
+    ]
+
+
+def publish_solve(year: int, day: int) -> str | None:
+    """Write the results and solution; return the commit message, or None to publish nothing."""
     state = load_state(year, day)
-    before = (load_results(year, day) or {}).get("parts", {})
+    committed = load_results(year, day) or {}
+    before = committed.get("parts", {})
+    # A run that started from an old checkout must never undo an earlier solve. FORCE=1
+    # deliberately redoes the solve, so it may replace the record.
+    if (lost := stale(state, committed)) and os.environ.get("FORCE") != "1":
+        print(f"Not publishing: the committed results have part {' and '.join(lost)} "
+              "accepted, which this run's state is missing")
+        return None
+    # The clean and animate jobs set these; the solve's state never has them.
+    for flag in ("clean", "animated"):
+        if committed.get(flag):
+            state[flag] = True
     write_results(state)
     copy_solution(ROOT / "work" / f"{day_id(day)}.py", "fast")
     update_readme()
@@ -109,6 +129,8 @@ def main() -> None:
                 message = publish_clean(args.year, args.day)
             else:
                 message = publish_solve(args.year, args.day)
+                if message is None:
+                    return
             if git("diff", "--cached", "--quiet", check=False).returncode == 0:
                 print("Nothing new to publish")
                 return

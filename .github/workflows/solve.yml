@@ -54,6 +54,10 @@ jobs:
       day: ${{ steps.day.outputs.day }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Not the commit the run was created on: a queued backup run must see the
+          # results the first run pushed, so it can stand down.
+          ref: main
 
       - name: Pick the day
         id: day
