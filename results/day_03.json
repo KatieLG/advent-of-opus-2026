@@ -28,5 +28,6 @@
   "started": "2026-12-03T05:00:00.000374+00:00",
   "model": "claude-opus-5-5",
   "effort": "medium",
-  "title": "Foggy Forest"
+  "title": "Foggy Forest",
+  "clean": true
 }
