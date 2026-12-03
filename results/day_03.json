@@ -3,16 +3,32 @@
   "day": 3,
   "parts": {
     "1": {
-      "attempts": []
+      "attempts": [
+        {
+          "answer": "334",
+          "outcome": "CORRECT",
+          "at": "2026-12-03T05:00:12.274254+00:00"
+        }
+      ],
+      "accepted_at": "2026-12-03T05:00:12.274254+00:00"
     },
     "2": {
-      "attempts": []
+      "attempts": [
+        {
+          "answer": "1620",
+          "outcome": "CORRECT",
+          "at": "2026-12-03T05:00:23.696024+00:00"
+        }
+      ],
+      "accepted_at": "2026-12-03T05:00:23.696024+00:00"
     }
   },
   "runner": "github",
   "unlock": "2026-12-03T05:00:00+00:00",
-  "started": "2026-12-03T05:11:45.570727+00:00",
+  "started": "2026-12-03T05:00:00.000374+00:00",
   "model": "claude-opus-5-5",
   "effort": "medium",
-  "title": "Foggy Forest"
+  "title": "Foggy Forest",
+  "clean": true,
+  "animated": true
 }
