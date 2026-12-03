@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0e1319; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; font-family: "Helvetica Neue", Arial, sans-serif; color: #d9dde6; }
+  canvas { display: block; }
+  .panel { position: absolute; left: 600px; width: 180px; opacity: 0; }
+  .panel h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; letter-spacing: 0.3px; color: #e6e9f0; white-space: nowrap; }
+  .panel h3 b { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 9px; }
+  .panel .sub { font-size: 11.5px; color: #8b93a6; line-height: 1.4; }
+  .panel .num { font-size: 22px; font-weight: 600; margin-top: 6px; color: #f0e9dc; }
+  .panel .num i { font-style: normal; font-weight: 400; font-size: 11.5px; color: #8b93a6; margin-left: 6px; }
+  #foot { position: absolute; left: 0; width: 590px; bottom: 14px; text-align: center; font-size: 11.5px; color: #6d7488; letter-spacing: 0.3px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div class="panel" id="pA" style="top:120px;">
+    <h3><b style="background:#e8c170"></b>grid-aligned</h3>
+    <div class="sub">four trees on the corners<br>of an upright square</div>
+    <div class="num">334<i>in the forest</i></div>
+  </div>
+  <div class="panel" id="pB" style="top:250px;">
+    <h3><b style="background:#7cc6d6"></b>any rotation</h3>
+    <div class="sub">the squares may also<br>be tilted</div>
+    <div class="num">1620<i>in the forest</i></div>
+  </div>
+  <div id="foot">one 32 × 32 patch of the forest</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+const D = window.DAY3;
+const W = 800, H = 450, N = 200;
+const HALF = (D.n - 1) / 2;
+const BG = '#0e1319';
+const GOLD = new THREE.Color('#e8c170');
+const TEAL = new THREE.Color('#7cc6d6');
+const LEAF = new THREE.Color('#548a69');
+
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+scene.fog = new THREE.Fog(BG, 62, 96);
+
+const camera = new THREE.PerspectiveCamera(36, W / H, 0.1, 300);
+const target = new THREE.Vector3(0, 0, 1.0);
+camera.position.set(0, 53, 31);
+camera.lookAt(target);
+camera.setViewOffset(W, H, 105, 0, W, H);   // push the patch left of the labels
+camera.updateMatrixWorld();
+
+scene.add(new THREE.HemisphereLight('#c3d0ea', '#1c1a16', 1.0));
+const sun = new THREE.DirectionalLight('#fff0da', 1.7);
+sun.position.set(-18, 30, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 90 });
+sun.shadow.bias = -0.0006;
+sun.shadow.radius = 3;
+scene.add(sun);
+
+// ground
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(220, 220),
+  new THREE.MeshStandardMaterial({ color: '#19212a', roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// the patch: a slightly lighter plate with faint grid dots
+const plate = new THREE.Mesh(
+  new THREE.PlaneGeometry(D.n, D.n),
+  new THREE.MeshStandardMaterial({ color: '#1f2933', roughness: 1 })
+);
+plate.rotation.x = -Math.PI / 2;
+plate.position.y = 0.005;
+plate.receiveShadow = true;
+scene.add(plate);
+
+const dotGeo = new THREE.CircleGeometry(0.07, 8);
+dotGeo.rotateX(-Math.PI / 2);
+const dots = new THREE.InstancedMesh(dotGeo, new THREE.MeshBasicMaterial({ color: '#3a4655' }), D.n * D.n);
+{
+  const m = new THREE.Matrix4();
+  let k = 0;
+  for (let y = 0; y < D.n; y++) for (let x = 0; x < D.n; x++) {
+    m.makeTranslation(x - HALF, 0.012, y - HALF);
+    dots.setMatrixAt(k++, m);
+  }
+}
+scene.add(dots);
+
+// trees
+function hash(x, y) {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+const coneGeo = new THREE.ConeGeometry(0.42, 1.25, 7);
+coneGeo.translate(0, 0.95, 0);
+const trunkGeo = new THREE.CylinderGeometry(0.07, 0.09, 0.4, 6);
+trunkGeo.translate(0, 0.2, 0);
+const T = D.trees.length;
+const cones = new THREE.InstancedMesh(coneGeo, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), T);
+const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ roughness: 1 }), T);
+cones.castShadow = trunks.castShadow = true;
+const treeIndex = new Map();
+const baseCol = [], baseTRS = [];
+{
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  D.trees.forEach(([x, y], k) => {
+    treeIndex.set(x + ',' + y, k);
+    const r = hash(x, y);
+    const sc = 0.85 + 0.3 * r;
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r * 6.28);
+    s.set(sc, sc * (0.9 + 0.25 * hash(y, x)), sc);
+    p.set(x - HALF, 0, y - HALF);
+    m.compose(p, q, s);
+    baseTRS[k] = [p.clone(), q.clone(), s.clone()];
+    cones.setMatrixAt(k, m);
+    trunks.setMatrixAt(k, m);
+    // trees outside the patch fade into the dark the farther out they stand
+    const out = Math.max(0, -x, x - (D.n - 1), -y, y - (D.n - 1));
+    baseCol[k] = LEAF.clone().lerp(new THREE.Color(BG), Math.min(0.85, out / (D.margin + 1)));
+    trunks.setColorAt(k, new THREE.Color('#4a3a2e').lerp(new THREE.Color(BG), Math.min(0.85, out / (D.margin + 1))));
+    cones.setColorAt(k, baseCol[k]);
+  });
+}
+scene.add(cones, trunks);
+
+// squares: four ground ribbons each, plus a faint fill
+const squares = D.squares.map((sq) => {
+  const col = sq.axis ? GOLD : TEAL;
+  const pts = sq.c.map(([x, y]) => new THREE.Vector3(x - HALF, 0, y - HALF));
+  const edges = [];
+  for (let e = 0; e < 4; e++) {
+    const a = pts[e], b = pts[(e + 1) % 4];
+    const len = a.distanceTo(b);
+    const g = new THREE.PlaneGeometry(1, 0.2);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0.5, 0, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false });
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.position.set(a.x, 0.03 + 0.001 * e, a.z);
+    mesh.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+    mesh.userData.len = len;
+    mesh.visible = false;
+    scene.add(mesh);
+    edges.push(mesh);
+  }
+  const shape = new THREE.Shape(sq.c.map(([x, y]) => new THREE.Vector2(x - HALF, -(y - HALF))));
+  const fg = new THREE.ShapeGeometry(shape);
+  fg.rotateX(-Math.PI / 2);
+  const fill = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  fill.position.y = 0.02;
+  fill.visible = false;
+  scene.add(fill);
+  const trees = sq.c.map(([x, y]) => treeIndex.get(x + ',' + y));
+  return { axis: sq.axis, col, edges, fill, trees };
+});
+
+// timeline
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const ease = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+const featA = [0, 17, 5];   // grid-aligned squares shown one at a time
+const featB = [9, 6, 3];    // rotated squares shown one at a time
+const sched = new Map();
+featA.forEach((k, j) => sched.set(k, { start: 14 + 20 * j, feat: true }));
+featB.forEach((k, j) => sched.set(k, { start: 96 + 20 * j, feat: true }));
+squares.forEach((s, k) => {
+  if (!sched.has(k)) sched.set(k, { start: s.axis ? 76 : 158, feat: false });
+});
+const pA = document.getElementById('pA'), pB = document.getElementById('pB');
+const tmpC = new THREE.Color(), tmpS = new THREE.Vector3(), tmpM = new THREE.Matrix4();
+
+window.FRAME_COUNT = N;
+window.renderFrame = (i) => {  const out = 1 - ease((i - 184) / 14);
+  const wA = new Float32Array(T), wB = new Float32Array(T);
+  squares.forEach((s, k) => {
+    const { start, feat } = sched.get(k);
+    let draw, op, fillOp, tw;
+    if (feat) {
+      draw = ease((i - start) / 14);
+      const settle = ease((i - start - 20) / 12);
+      op = (0.95 - 0.45 * settle) * (i >= start ? 1 : 0);
+      fillOp = 0.16 * ease((i - start - 8) / 8) * (1 - 0.6 * settle);
+      tw = draw * (1 - settle);
+    } else {
+      draw = 1;
+      op = 0.24 * ease((i - start) / 14);
+      fillOp = 0.03 * ease((i - start) / 14);
+      tw = 0;
+    }
+    op *= out; fillOp *= out; tw *= out;
+    // progressive outline: total perimeter drawn in order
+    s.edges.forEach((m, e) => {
+      const t = clamp(draw * 4 - e);
+      m.visible = op > 0.002 && t > 0;
+      m.scale.x = Math.max(1e-3, m.userData.len * t + (t >= 1 ? 0.07 : 0));
+      m.material.opacity = op;
+    });
+    s.fill.visible = fillOp > 0.002;
+    s.fill.material.opacity = fillOp;
+    for (const t of s.trees) {
+      if (s.axis) wA[t] = Math.max(wA[t], tw); else wB[t] = Math.max(wB[t], tw);
+    }
+  });
+  for (let k = 0; k < T; k++) {
+    tmpC.copy(baseCol[k]).lerp(GOLD, 0.95 * wA[k]).lerp(TEAL, 0.95 * wB[k]);
+    cones.setColorAt(k, tmpC);
+    // corner trees grow a little while their square is featured
+    const [p, q, s] = baseTRS[k];
+    tmpS.copy(s).multiplyScalar(1 + 0.3 * Math.max(wA[k], wB[k]));
+    tmpM.compose(p, q, tmpS);
+    cones.setMatrixAt(k, tmpM);
+    trunks.setMatrixAt(k, tmpM);
+  }
+  cones.instanceColor.needsUpdate = true;
+  cones.instanceMatrix.needsUpdate = true;
+  trunks.instanceMatrix.needsUpdate = true;
+
+  pA.style.opacity = (ease((i - 10) / 14) * out).toFixed(3);
+  pB.style.opacity = (ease((i - 92) / 14) * out).toFixed(3);
+
+  renderer.render(scene, camera);
+};
+
+window.renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>

@@ -70,4 +70,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_02/day_02.webp" alt="Day 02" width="99%">
 </p>
+
+### Day 03 - Foggy Forest
+
+<p>
+  <img src="/animations/day_03/day_03.webp" alt="Day 03" width="99%">
+</p>
 <!-- animations:end -->
