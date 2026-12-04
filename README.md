@@ -54,8 +54,8 @@ to its fast solution, written against the clock, and its clean one.
 | 2 | Fulminating Farmland ([fast](/solutions/fast/day_02.py) · [clean](/solutions/clean/day_02.py)) | 2 | 0:09 | github | 05:12:57 | 05:13:06 | 0 |
 | 3 | Foggy Forest ([fast](/solutions/fast/day_03.py) · [clean](/solutions/clean/day_03.py)) | 1 | 0:12 | github | 05:00:00 | 05:00:12 | 0 |
 | 3 | Foggy Forest ([fast](/solutions/fast/day_03.py) · [clean](/solutions/clean/day_03.py)) | 2 | 0:11 | github | 05:00:12 | 05:00:23 | 0 |
-| 4 | Perilous Pier ([fast](/solutions/fast/day_04.py)) | 1 | 0:12 | github | 05:00:00 | 05:00:12 | 0 |
-| 4 | Perilous Pier ([fast](/solutions/fast/day_04.py)) | 2 | 0:14 | github | 05:00:12 | 05:00:26 | 0 |
+| 4 | Perilous Pier ([fast](/solutions/fast/day_04.py) · [clean](/solutions/clean/day_04.py)) | 1 | 0:12 | github | 05:00:00 | 05:00:12 | 0 |
+| 4 | Perilous Pier ([fast](/solutions/fast/day_04.py) · [clean](/solutions/clean/day_04.py)) | 2 | 0:14 | github | 05:00:12 | 05:00:26 | 0 |
 <!-- results:end -->
 
 ## Animations
