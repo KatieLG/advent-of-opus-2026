@@ -78,4 +78,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_03/day_03.webp" alt="Day 03" width="99%">
 </p>
+
+### Day 04 - Perilous Pier
+
+<p>
+  <img src="/animations/day_04/day_04.webp" alt="Day 04" width="99%">
+</p>
 <!-- animations:end -->

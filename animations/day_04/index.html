@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0e1319; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; font-family: "Helvetica Neue", Arial, sans-serif; color: #d9dde6; }
+  canvas { display: block; }
+  .lab { position: absolute; left: 0; width: 800px; top: 22px; text-align: center; opacity: 0; }
+  .lab .big { font-size: 20px; font-weight: 600; letter-spacing: 0.4px; color: #eef0f4; }
+  .lab .sub { font-size: 12.5px; color: #8b93a6; margin-top: 5px; letter-spacing: 0.3px; }
+  .lab .sub b { font-weight: 600; }
+  #foot { position: absolute; left: 0; width: 800px; bottom: 14px; text-align: center; font-size: 11.5px; color: #6d7488; letter-spacing: 0.3px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div class="lab" id="l0"><div class="big">a damaged barcode</div><div class="sub">grey cells are unreadable: any colour fits there</div></div>
+  <div class="lab" id="l3"><div class="big">loop of 3</div><div class="sub">wrap it into rows: <b style="color:#d9776c">2 columns</b> mix colours</div></div>
+  <div class="lab" id="l4"><div class="big">loop of 4</div><div class="sub">still <b style="color:#d9776c">2 columns</b> mix colours</div></div>
+  <div class="lab" id="l5"><div class="big">loop of 5</div><div class="sub"><b style="color:#8fc28c">every column agrees</b>, so the gaps fill in</div></div>
+  <div class="lab" id="lf"><div class="big">5 instructions</div><div class="sub">the printer repeats them until the barcode is long enough</div></div>
+  <div id="foot">find the shortest loop of colours that reproduces the barcode</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const D = window.DAY4;
+const W = 800, H = 450, N = 200;
+const BG = '#0e1319';
+const n = D.code.length;
+const PAL = { r: '#d9665b', o: '#e39a55', y: '#e8c970', g: '#7fb77e', b: '#6a9fd4', v: '#a487c9' };
+const QCOL = new THREE.Color('#3a4350');
+const BAD = new THREE.Color('#d9776c');
+const GOOD = new THREE.Color('#8fc28c');
+const GOLD = new THREE.Color('#e8c170');
+
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 200);
+camera.position.set(0, 18.3, 11);
+camera.lookAt(0, 0, 0.8);
+
+scene.add(new THREE.HemisphereLight('#c3d0ea', '#1c1a16', 1.05));
+const sun = new THREE.DirectionalLight('#fff0da', 1.6);
+sun.position.set(-7, 16, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 10, bottom: -10, near: 1, far: 50 });
+sun.shadow.bias = -0.0005;
+sun.shadow.radius = 4;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(120, 120),
+  new THREE.MeshStandardMaterial({ color: '#161d25', roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ---------- textures ----------
+function glyphTex(ch, color, size = 128, font = 'bold 92px Helvetica, Arial, sans-serif') {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.fillStyle = color;
+  g.font = font;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(ch, size / 2, size / 2 + 6);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const qTex = glyphTex('?', '#aab2c0');
+const okTex = glyphTex('✓', '#8fc28c', 128, 'bold 84px Helvetica, Arial, sans-serif');
+const noTex = glyphTex('✗', '#d9776c', 128, 'bold 84px Helvetica, Arial, sans-serif');
+
+// ---------- tiles ----------
+const TH = 0.22;
+const tileGeo = new RoundedBoxGeometry(0.84, TH, 0.84, 3, 0.07);
+const qGeo = new THREE.PlaneGeometry(0.62, 0.62);
+qGeo.rotateX(-Math.PI / 2);
+const tiles = [];
+for (let k = 0; k < n; k++) {
+  const ch = D.code[k];
+  const isQ = ch === '?';
+  const target = new THREE.Color(PAL[D.program[k % D.program.length]]);
+  const mat = new THREE.MeshStandardMaterial({ color: isQ ? QCOL : target, roughness: 0.55, metalness: 0.0 });
+  const mesh = new THREE.Mesh(tileGeo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  let q = null;
+  if (isQ) {
+    q = new THREE.Mesh(qGeo, new THREE.MeshBasicMaterial({ map: qTex, transparent: true, depthWrite: false }));
+    q.position.y = TH / 2 + 0.002;
+    mesh.add(q);
+  }
+  tiles.push({ mesh, mat, q, isQ, target });
+}
+
+// ---------- layouts ----------
+const P = 1.06;
+function rowLayout(gap) {
+  const xs = [];
+  for (let k = 0; k < n; k++) xs.push(k * P + gap * Math.floor(k / D.program.length));
+  const mid = (xs[0] + xs[n - 1]) / 2;
+  return xs.map((x) => [x - mid, 0]);
+}
+function gridLayout(p) {
+  const rows = Math.ceil(n / p);
+  return Array.from({ length: n }, (_, k) => [((k % p) - (p - 1) / 2) * P, (Math.floor(k / p) - (rows - 1) / 2) * P]);
+}
+const ROW = rowLayout(0), ROWG = rowLayout(0.3);
+const G = { 3: gridLayout(3), 4: gridLayout(4), 5: gridLayout(5) };
+
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const ease = (t) => { t = clamp(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+
+// move segments: [start, duration, from, to, lift]
+const S3 = 10, S4 = 50, S5 = 90;
+// (the last one closes the gaps again so frame N-1 matches frame 0)
+const segs = [
+  [S3, 20, ROW, G[3], 0.9, 0.4],
+  [S4, 20, G[3], G[4], 0.9, 0.4],
+  [S5, 20, G[4], G[5], 0.9, 0.4],
+  [150, 18, G[5], ROWG, 0.9, 0.4],
+  [184, 12, ROWG, ROW, 0, 0],
+];
+
+// ---------- column strips + markers ----------
+const stripGeo = new THREE.PlaneGeometry(1, 1);
+stripGeo.rotateX(-Math.PI / 2);
+const markGeo = new THREE.PlaneGeometry(0.62, 0.62);
+markGeo.rotateX(-Math.PI / 2);
+function columnSet(p) {
+  const rows = Math.ceil(n / p);
+  const out = [];
+  for (let c = 0; c < p; c++) {
+    const cols = new Set();
+    for (let k = c; k < n; k += p) if (D.code[k] !== '?') cols.add(D.code[k]);
+    const bad = cols.size > 1;
+    const cnt = Math.ceil((n - c) / p);
+    const x = (c - (p - 1) / 2) * P;
+    const z0 = (0 - (rows - 1) / 2) * P, z1 = (cnt - 1 - (rows - 1) / 2) * P;
+    const strip = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: bad ? BAD : GOOD, transparent: true, opacity: 0, depthWrite: false }));
+    strip.position.set(x, 0.004, (z0 + z1) / 2);
+    strip.scale.set(0.98, 1, z1 - z0 + 1.0);
+    strip.visible = false;
+    scene.add(strip);
+    const mark = new THREE.Mesh(markGeo, new THREE.MeshBasicMaterial({ map: bad ? noTex : okTex, transparent: true, opacity: 0, depthWrite: false }));
+    mark.position.set(x, 0.006, ((rows - 1) / 2) * P + 0.95);
+    mark.visible = false;
+    scene.add(mark);
+    out.push({ strip, mark, bad });
+  }
+  return out;
+}
+const cols = { 3: columnSet(3), 4: columnSet(4), 5: columnSet(5) };
+// [in-start, out-start] of each column check
+const colWin = { 3: [S3 + 26, S3 + 37], 4: [S4 + 26, S4 + 37], 5: [S5 + 26, 146] };
+
+// ---------- underline bars for the final repeated program ----------
+const bars = [];
+for (let b = 0; b * D.program.length < n; b++) {
+  const a = b * D.program.length, e = Math.min(n, a + D.program.length) - 1;
+  const x0 = ROWG[a][0] - 0.42, x1 = ROWG[e][0] + 0.42;
+  const m = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: b === 0 ? GOLD : new THREE.Color('#7a8499'), transparent: true, opacity: 0, depthWrite: false }));
+  m.position.set((x0 + x1) / 2, 0.004, 0.68);
+  m.scale.set(x1 - x0, 1, 0.09);
+  m.visible = false;
+  scene.add(m);
+  bars.push(m);
+}
+
+// ---------- labels ----------
+const labels = [
+  ['l0', -20, 10],
+  ['l3', S3 + 12, S3 + 34],
+  ['l4', S4 + 12, S4 + 34],
+  ['l5', S5 + 12, 146],
+  ['lf', 158, 184],
+].map(([id, a, b]) => [document.getElementById(id), a, b]);
+// the opening label also returns at the very end so the loop is seamless
+const l0 = document.getElementById('l0');
+
+const tmp = new THREE.Color();
+window.FRAME_COUNT = N;
+window.renderFrame = (i) => {
+  // tile positions
+  for (let k = 0; k < n; k++) {
+    let pos = ROW, y = 0;
+    pos = ROW[k];
+    for (const [s, d, from, to, lift, stag] of segs) {
+      const t0 = s + k * stag;
+      if (i < t0) break;
+      const t = ease((i - t0) / d);
+      pos = [from[k][0] + (to[k][0] - from[k][0]) * t, from[k][1] + (to[k][1] - from[k][1]) * t];
+      y = lift * Math.sin(Math.PI * t);
+      if (t < 1) break;
+      y = 0;
+    }
+    tiles[k].mesh.position.set(pos[0], TH / 2 + y, pos[1]);
+  }
+
+  // fill the unreadable cells once the loop of 5 is found
+  const fill = smooth((i - (S5 + 38)) / 12) * (1 - smooth((i - 184) / 12));
+  for (const t of tiles) {
+    if (!t.isQ) continue;
+    tmp.copy(QCOL).lerp(t.target, fill);
+    t.mat.color.copy(tmp);
+    t.q.material.opacity = 1 - fill;
+    t.q.visible = fill < 0.995;
+  }
+
+  // column checks
+  for (const p of [3, 4, 5]) {
+    const [a, b] = colWin[p];
+    cols[p].forEach(({ strip, mark, bad }, c) => {
+      const wc = smooth((i - a - 1.5 * c) / 7) * (1 - smooth((i - b) / 7));
+      strip.visible = mark.visible = wc > 0.002;
+      strip.material.opacity = (bad ? 0.34 : 0.26) * wc;
+      mark.material.opacity = 0.95 * wc;
+    });
+  }
+
+  // final program underline
+  bars.forEach((m, b) => {
+    const w = smooth((i - 166 - 3 * b) / 8) * (1 - smooth((i - 182) / 6));
+    m.visible = w > 0.002;
+    m.material.opacity = (b === 0 ? 0.9 : 0.55) * w;
+  });
+
+  // labels
+  for (const [el, a, b] of labels) {
+    const o = smooth((i - a) / 8) * (1 - smooth((i - b) / 7));
+    el.style.opacity = o.toFixed(3);
+  }
+  l0.style.opacity = Math.max(+l0.style.opacity, smooth((i - 190) / 8)).toFixed(3);
+
+  renderer.render(scene, camera);
+};
+
+window.renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>
