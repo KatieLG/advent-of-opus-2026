@@ -86,4 +86,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_04/day_04.webp" alt="Day 04" width="99%">
 </p>
+
+### Day 05 - Rhythmic Factory
+
+<p>
+  <img src="/animations/day_05/day_05.webp" alt="Day 05" width="99%">
+</p>
 <!-- animations:end -->

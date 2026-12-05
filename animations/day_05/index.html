@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0e1319; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; font-family: "Helvetica Neue", Arial, sans-serif; color: #d9dde6; }
+  canvas { display: block; }
+  .lab { position: absolute; text-align: center; white-space: nowrap; transform: translateX(-50%); }
+  #hist { font-size: 12.5px; color: #8b93a6; letter-spacing: 0.3px; }
+  #hist b { color: #e8c170; font-weight: 600; }
+  #top { font-size: 15px; color: #e6e9ef; font-weight: 600; letter-spacing: 0.3px; }
+  #topsub { font-size: 11.5px; color: #8b93a6; letter-spacing: 0.3px; }
+  #legend { font-size: 11px; color: #8b93a6; letter-spacing: 0.3px; display: flex; align-items: center; gap: 8px; }
+  #ramp { width: 150px; height: 7px; border-radius: 4px; }
+  .axis { position: absolute; font-size: 10.5px; color: #6d7488; letter-spacing: 0.3px; white-space: nowrap; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div class="lab" id="hist"></div>
+  <div class="lab" id="top"></div>
+  <div class="lab" id="topsub"></div>
+  <div class="lab" id="legend"><span>1 press</span><div id="ramp"></div><span>15 presses</span></div>
+  <div class="axis" id="ax0">0</div>
+  <div class="axis" id="ax1">9999</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const D = window.DAY5;
+const W = 800, H = 450, N = 200;
+const BG = '#0e1319';
+
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const smooth = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+
+const camera = new THREE.PerspectiveCamera(19, W / H, 0.1, 200);
+const CAM_T = new THREE.Vector3(-0.6, 0, 0.0);
+camera.position.set(CAM_T.x, 36.5, CAM_T.z + 10.2);
+camera.lookAt(CAM_T);
+camera.updateMatrixWorld();
+
+scene.add(new THREE.HemisphereLight('#c3d0ea', '#1c1a16', 1.0));
+const sun = new THREE.DirectionalLight('#fff0da', 1.5);
+sun.position.set(-8, 18, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12, near: 1, far: 60 });
+sun.shadow.bias = -0.0005;
+sun.shadow.radius = 4;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(140, 140),
+  new THREE.MeshStandardMaterial({ color: '#141b23', roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ---------- colours ----------
+const RAMP = ['#ecc878', '#7fbca6', '#5d7cc6'].map(c => new THREE.Color(c));
+function depthColor(d) {
+  const t = clamp01((Math.max(d, 1) - 1) / 14);
+  const c = new THREE.Color();
+  if (t < 0.5) c.lerpColors(RAMP[0], RAMP[1], t * 2);
+  else c.lerpColors(RAMP[1], RAMP[2], (t - 0.5) * 2);
+  return c;
+}
+document.getElementById('ramp').style.background =
+  `linear-gradient(90deg, #${RAMP[0].getHexString()}, #${RAMP[1].getHexString()}, #${RAMP[2].getHexString()})`;
+const GOLD = new THREE.Color('#e8c170');
+
+// ---------- the microwave panel ----------
+const PX = -6.3;           // panel centre x
+const panel = new THREE.Mesh(
+  new RoundedBoxGeometry(5.0, 0.4, 7.5, 4, 0.25),
+  new THREE.MeshStandardMaterial({ color: '#2c3642', roughness: 0.7 })
+);
+panel.position.set(PX, 0.2, -0.35);
+panel.castShadow = true;
+panel.receiveShadow = true;
+scene.add(panel);
+
+function makeCanvasTex(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return { c, g: c.getContext('2d'), t };
+}
+
+// screen
+const SCR = makeCanvasTex(512, 168);
+const screenBezel = new THREE.Mesh(
+  new RoundedBoxGeometry(4.2, 0.12, 1.6, 3, 0.06),
+  new THREE.MeshStandardMaterial({ color: '#10161c', roughness: 0.4 })
+);
+screenBezel.position.set(PX, 0.43, -2.75);
+scene.add(screenBezel);
+const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.95, 1.3), new THREE.MeshBasicMaterial({ map: SCR.t }));
+screen.rotation.x = -Math.PI / 2;
+screen.position.set(PX, 0.495, -2.75);
+scene.add(screen);
+let shownValue = null;
+function drawScreen(v) {
+  if (v === shownValue) return;
+  shownValue = v;
+  const g = SCR.g;
+  g.fillStyle = '#0d1a17';
+  g.fillRect(0, 0, 512, 168);
+  // faint unlit segments
+  g.font = '600 118px "DejaVu Sans Mono", "Menlo", monospace';
+  g.textAlign = 'right';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#13241f';
+  g.fillText('8888', 480, 90);
+  g.fillStyle = '#f0cf86';
+  g.fillText(String(v), 480, 90);
+  SCR.t.needsUpdate = true;
+}
+
+// keys: 2 columns x 3 rows
+const keyGeo = new RoundedBoxGeometry(1.9, 0.32, 1.25, 4, 0.12);
+const labelGeo = new THREE.PlaneGeometry(1.7, 0.85);
+labelGeo.rotateX(-Math.PI / 2);
+const KEY_BASE = new THREE.Color('#3a4553');
+const keys = D.buttons.map((name, k) => {
+  const col = k % 2, row = Math.floor(k / 2);
+  const mat = new THREE.MeshStandardMaterial({ color: KEY_BASE.clone(), roughness: 0.6 });
+  const m = new THREE.Mesh(keyGeo, mat);
+  m.position.set(PX + (col === 0 ? -1.08 : 1.08), 0.56, -0.95 + row * 1.6);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  const L = makeCanvasTex(256, 128);
+  L.g.fillStyle = '#e6e9ef';
+  L.g.font = '600 58px "Helvetica Neue", Arial, sans-serif';
+  L.g.textAlign = 'center';
+  L.g.textBaseline = 'middle';
+  L.g.fillText(name, 128, 68);
+  L.t.needsUpdate = true;
+  const lab = new THREE.Mesh(labelGeo, new THREE.MeshBasicMaterial({ map: L.t, transparent: true, depthWrite: false }));
+  lab.position.y = 0.161;
+  m.add(lab);
+  scene.add(m);
+  return m;
+});
+
+// ---------- the 100 x 100 grid of numbers 0..9999 ----------
+const P = 0.088;           // cell pitch
+const GX = 4.3, GZ = 0.2;  // grid centre
+const cellPos = n => new THREE.Vector3(GX + ((n % 100) - 49.5) * P, 0, GZ + (Math.floor(n / 100) - 49.5) * P);
+const base = new THREE.Mesh(
+  new RoundedBoxGeometry(100 * P + 0.35, 0.06, 100 * P + 0.35, 3, 0.03),
+  new THREE.MeshStandardMaterial({ color: '#19212a', roughness: 0.9 })
+);
+base.position.set(GX, 0.03, GZ);
+base.receiveShadow = true;
+scene.add(base);
+
+const cellGeo = new THREE.BoxGeometry(P, 1, P);
+cellGeo.translate(0, 0.5, 0);
+const cells = new THREE.InstancedMesh(cellGeo, new THREE.MeshStandardMaterial({ roughness: 0.75 }), 10000);
+cells.castShadow = false;
+cells.receiveShadow = false;
+scene.add(cells);
+
+const OFF = new THREE.Color('#222c37');
+const depth = new Int8Array(10000);
+const dcol = [];
+for (let n = 0; n < 10000; n++) {
+  const ch = D.depth[n];
+  depth[n] = ch === '.' ? -1 : parseInt(ch, 36);
+  dcol.push(depth[n] >= 0 ? depthColor(depth[n]) : OFF);
+}
+
+// ---------- timeline ----------
+const T_PRESS0 = 18, T_STEP = 11;                 // the demonstration presses
+const T_FILL0 = T_PRESS0 + D.path.length * T_STEP + 6; // breadth-first fill
+const T_LEVEL = 4.2, T_FADE = 12;
+const T_FILL_END = T_FILL0 + 14 * T_LEVEL + T_FADE;
+
+const pathStart = {};   // cell -> frame it is first reached by the demo
+D.path.forEach(([, v], p) => { if (!(v in pathStart)) pathStart[v] = T_PRESS0 + p * T_STEP + 5; });
+function revealTime(n) {
+  if (n === 0) return -100;
+  if (n in pathStart) return pathStart[n];
+  if (depth[n] < 0) return Infinity;
+  return T_FILL0 + (depth[n] - 1) * T_LEVEL;
+}
+const reveal = new Float32Array(10000);
+for (let n = 0; n < 10000; n++) reveal[n] = revealTime(n);
+
+// arcs for the demonstration path
+const arcMat = new THREE.MeshBasicMaterial({ color: '#f4e6c2', transparent: true, opacity: 0.95 });
+const TUB = 48, RAD = 6;
+const arcs = [];
+{
+  let prev = 0;
+  for (const [, v] of D.path) {
+    const a = cellPos(prev), b = cellPos(v);
+    a.y = b.y = 0.12;
+    const dist = a.distanceTo(b);
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    mid.y = 0.5 + 0.28 * dist;
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+    const geo = new THREE.TubeGeometry(curve, TUB, 0.022, RAD, false);
+    const m = new THREE.Mesh(geo, arcMat);
+    geo.setDrawRange(0, 0);
+    scene.add(m);
+    arcs.push(m);
+    prev = v;
+  }
+}
+
+// marker ring on the current cell
+const ring = new THREE.Mesh(
+  new THREE.RingGeometry(0.11, 0.15, 40),
+  new THREE.MeshBasicMaterial({ color: '#f4e6c2', transparent: true, opacity: 0, depthWrite: false })
+);
+ring.rotation.x = -Math.PI / 2;
+scene.add(ring);
+
+// ---------- labels ----------
+const elHist = document.getElementById('hist');
+const elTop = document.getElementById('top');
+const elTopSub = document.getElementById('topsub');
+const elLegend = document.getElementById('legend');
+function toScreen(v) {
+  const p = v.clone().project(camera);
+  return [(p.x + 1) / 2 * W, (1 - p.y) / 2 * H];
+}
+function place(el, x, y) { el.style.left = x + 'px'; el.style.top = y + 'px'; }
+{
+  const [hx, hy] = toScreen(new THREE.Vector3(PX, 0, -0.35 + 3.75 + 0.3));
+  place(elHist, hx, hy + 4);
+  const [tx, ty] = toScreen(new THREE.Vector3(GX, 0, GZ - 50 * P - 0.2));
+  place(elTop, tx, ty - 44);
+  place(elTopSub, tx, ty - 24);
+  const [lx, ly] = toScreen(new THREE.Vector3(GX, 0, GZ + 50 * P + 0.2));
+  place(elLegend, lx, ly + 6);
+  const ax0 = document.getElementById('ax0'), ax1 = document.getElementById('ax1');
+  const [ax, ay] = toScreen(new THREE.Vector3(GX - 50 * P - 0.2, 0, GZ - 50 * P));
+  ax0.style.left = (ax - 14) + 'px'; ax0.style.top = (ay - 6) + 'px';
+  const [bx, by] = toScreen(new THREE.Vector3(GX + 50 * P + 0.2, 0, GZ + 50 * P));
+  bx; ax1.style.left = (bx + 4) + 'px'; ax1.style.top = (by - 10) + 'px';
+}
+let lastHist = null, lastTop = null;
+function setText(el, html, key) { if (el._k !== key) { el._k = key; el.innerHTML = html; } }
+
+// ---------- frame ----------
+const mtx = new THREE.Matrix4();
+const tmpC = new THREE.Color();
+function renderFrame(i) {
+
+  // which demo press are we on?
+  let value = 0, shown = 0;
+  keys.forEach(k => { k.position.y = 0.56; k.material.color.copy(KEY_BASE); });
+  D.path.forEach(([b, v], p) => {
+    const t0 = T_PRESS0 + p * T_STEP;
+    const u = i - t0;
+    if (u >= 4) { value = v; shown = p + 1; }
+    // key travel: down over 4 frames, back up over 7
+    let d = 0;
+    if (u >= 0 && u < 4) d = smooth(u / 4);
+    else if (u >= 4 && u < 11) d = 1 - smooth((u - 4) / 7);
+    if (d > 0) {
+      keys[b].position.y = 0.56 - 0.13 * d;
+      keys[b].material.color.copy(KEY_BASE).lerp(GOLD, 0.55 * d);
+    }
+    // arc grows
+    const f = smooth((u - 1) / 8);
+    arcs[p].geometry.setDrawRange(0, Math.round(f * TUB) * RAD * 6);
+  });
+  drawScreen(value);
+
+  // arcs fade back once the fill begins
+  arcMat.opacity = 0.95 - 0.7 * smooth((i - T_FILL0 + 4) / 16);
+
+  // ring on the current demo cell
+  const cur = shown > 0 ? D.path[shown - 1][1] : 0;
+  const cp = cellPos(cur);
+  ring.position.set(cp.x, 0.2, cp.z);
+  ring.material.opacity = 0.9 * smooth((i - 6) / 10) * (1 - smooth((i - T_FILL0 + 4) / 12));
+
+  // grid cells
+  for (let n = 0; n < 10000; n++) {
+    const r = reveal[n];
+    const pr = r === Infinity ? 0 : smooth((i - r) / T_FADE);
+    let h = 0.025 + 0.11 * pr;
+    if (n in pathStart || n === 0) h += 0.12 * pr * (1 - smooth((i - T_FILL0) / 20));
+    const p = cellPos(n);
+    mtx.makeScale(1, h, 1);
+    mtx.setPosition(p.x, 0.06, p.z);
+    cells.setMatrixAt(n, mtx);
+    tmpC.copy(OFF).lerp(dcol[n], pr);
+    cells.setColorAt(n, tmpC);
+  }
+  cells.instanceMatrix.needsUpdate = true;
+  cells.instanceColor.needsUpdate = true;
+
+  // labels
+  let hist = '';
+  if (shown > 0) {
+    hist = D.path.slice(0, shown).map(([b], p) =>
+      p === shown - 1 ? `<b>${D.buttons[b]}</b>` : D.buttons[b]).join(' ');
+  } else hist = 'the screen starts at 0';
+  setText(elHist, hist, hist);
+  elHist.style.opacity = 1;
+
+  let top, sub, key;
+  if (i < T_FILL0 - 2) {
+    top = 'one way to press the buttons';
+    sub = 'each number 0–9999 is a cell: rows of a hundred';
+    key = 'a';
+  } else if (i < T_FILL_END - 2) {
+    top = 'every number the screen can reach';
+    sub = 'coloured by the fewest presses needed';
+    key = 'b';
+  } else {
+    top = `${D.total.toLocaleString('en-US')} reachable numbers`;
+    sub = `they add up to ${D.sum.toLocaleString('en-US')}`;
+    key = 'c';
+  }
+  // cross-fade text at the changes
+  const edges = [T_FILL0 - 2, T_FILL_END - 2];
+  let o = smooth(i / 8);
+  for (const e of edges) o = Math.min(o, smooth(Math.abs(i - e) / 5));
+  setText(elTop, top, key);
+  setText(elTopSub, sub, key);
+  elTop.style.opacity = o;
+  elTopSub.style.opacity = o;
+  elHist.style.opacity = smooth(i / 8) * (1 - 0.5 * smooth((i - T_FILL0) / 12));
+  elLegend.style.opacity = smooth((i - T_FILL0) / 12);
+
+  renderer.render(scene, camera);
+}
+
+window.FRAME_COUNT = N;
+window.renderFrame = renderFrame;
+renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>
