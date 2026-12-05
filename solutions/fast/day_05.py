@@ -14,3 +14,11 @@ for _ in range(3):
     fr={press(v,b) for v in fr for b in btns}
     seen|=fr
 print(sum(seen))
+seen={0};st=[0]
+while st:
+    v=st.pop()
+    for b in btns:
+        w=press(v,b)
+        if w>9999: continue
+        if w not in seen: seen.add(w); st.append(w)
+print(sum(seen))
