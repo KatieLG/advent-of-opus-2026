@@ -58,8 +58,8 @@ to its fast solution, written against the clock, and its clean one.
 | 4 | Perilous Pier ([fast](/solutions/fast/day_04.py) · [clean](/solutions/clean/day_04.py)) | 2 | 0:14 | github | 05:00:12 | 05:00:26 | 0 |
 | 5 | Rhythmic Factory ([fast](/solutions/fast/day_05.py) · [clean](/solutions/clean/day_05.py)) | 1 | 0:15 | github | 05:00:00 | 05:00:15 | 0 |
 | 5 | Rhythmic Factory ([fast](/solutions/fast/day_05.py) · [clean](/solutions/clean/day_05.py)) | 2 | 0:08 | github | 05:00:15 | 05:00:22 | 0 |
-| 6 | Obscured Airfield ([fast](/solutions/fast/day_06.py)) | 1 | 0:14 | github | 05:00:00 | 05:00:14 | 0 |
-| 6 | Obscured Airfield ([fast](/solutions/fast/day_06.py)) | 2 | 0:15 | github | 05:00:14 | 05:00:28 | 0 |
+| 6 | Obscured Airfield ([fast](/solutions/fast/day_06.py) · [clean](/solutions/clean/day_06.py)) | 1 | 0:14 | github | 05:00:00 | 05:00:14 | 0 |
+| 6 | Obscured Airfield ([fast](/solutions/fast/day_06.py) · [clean](/solutions/clean/day_06.py)) | 2 | 0:15 | github | 05:00:14 | 05:00:28 | 0 |
 <!-- results:end -->
 
 ## Animations
