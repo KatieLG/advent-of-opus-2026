@@ -94,4 +94,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_05/day_05.webp" alt="Day 05" width="99%">
 </p>
+
+### Day 06 - Obscured Airfield
+
+<p>
+  <img src="/animations/day_06/day_06.webp" alt="Day 06" width="99%">
+</p>
 <!-- animations:end -->

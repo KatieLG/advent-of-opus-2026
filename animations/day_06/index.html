@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0e1319; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; overflow: hidden;
+          font-family: "Helvetica Neue", Arial, sans-serif; color: #d9dde6; }
+  canvas { display: block; }
+  #steps { position: absolute; left: 560px; top: 112px; width: 220px; }
+  .step { margin-bottom: 20px; opacity: 0.3; }
+  .step .t { font-size: 13px; color: #e6e9ef; font-weight: 600; letter-spacing: 0.3px; }
+  .step .s { font-size: 11px; color: #8b93a6; letter-spacing: 0.3px; margin-top: 3px; }
+  .step .v { color: #e8c170; font-weight: 600; }
+  .tag { position: absolute; font-size: 11px; letter-spacing: 0.3px; white-space: nowrap;
+         transform: translate(-50%, calc(-100% - 6px)); padding: 1px 5px; opacity: 0;
+         background: rgba(14, 19, 25, 0.85); border-radius: 3px; }
+  .tag b { font-weight: 600; }
+  .axis { position: absolute; font-size: 10px; color: #6d7488; letter-spacing: 0.3px;
+          white-space: nowrap; transform: translate(-50%, -50%); opacity: 0; }
+  #fade { position: absolute; inset: 0; background: #0e1319; opacity: 1; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div id="steps">
+    <div class="step"><div class="t">A tangle of lights</div><div class="s">1,681 lights, 3,280 wires</div></div>
+    <div class="step"><div class="t">Unfold it</div><div class="s">corners are the lights with only 2 wires</div></div>
+    <div class="step"><div class="t">Find the middle</div><div class="s">equally far from all 4 corners: <span class="v">596</span></div></div>
+    <div class="step"><div class="t">Orient the grid</div><div class="s">flip until 1, 2, 3 sit on their targets</div></div>
+    <div class="step"><div class="t">Locate light 2026</div><div class="s">it lands at <span class="v">46,58</span></div></div>
+  </div>
+  <div id="fade"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+const D = window.DAY6;
+const W = 800, H = 450, F = 180;
+const N = D.N, HALF = (N - 1) / 2;
+const BG = '#0e1319';
+
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const smooth = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const smoother = x => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+const ramp = (i, a, b) => clamp01((i - a) / (b - a));
+
+// ---------- timeline ----------
+const T = {
+  fadeIn: [0, 6], untangle: [16, 50], ripple: [58, 86], centerTag: [86, 90],
+  idTags: [98, 102], flip: [106, 128], coords: [128, 132], axis: [128, 132],
+  target: [136, 140], fadeOut: [174, 180],
+};
+const STEP_AT = [0, 16, 58, 98, 136];
+
+// ---------- renderer / scene ----------
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 1, 400);
+camera.position.set(10, -20, 96);
+camera.lookAt(10, 0.5, 0);
+camera.updateMatrixWorld();
+
+scene.add(new THREE.HemisphereLight('#c9d4ec', '#1a1c22', 1.3));
+const sun = new THREE.DirectionalLight('#fff2de', 1.6);
+sun.position.set(-30, 40, 80);
+scene.add(sun);
+
+const grid = new THREE.Group();
+scene.add(grid);
+
+// ---------- colours ----------
+const C = {
+  idle: new THREE.Color('#4d5d72'),
+  near: new THREE.Color('#7fbca6'),
+  far: new THREE.Color('#5d7cc6'),
+  gold: new THREE.Color('#e8c170'),
+  id: new THREE.Color('#d99a8c'),
+  wire: new THREE.Color('#34495f'),
+};
+
+// ---------- seeded tangle positions ----------
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rnd = mulberry32(20261206);
+const COUNT = N * N;
+const start = new Float32Array(COUNT * 3);
+const home = new Float32Array(COUNT * 3);
+for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+  const k = r * N + c;
+  // uniform in a slightly flattened ball
+  let x, y, z;
+  do { x = rnd() * 2 - 1; y = rnd() * 2 - 1; z = rnd() * 2 - 1; } while (x * x + y * y + z * z > 1);
+  start[k * 3] = x * 21; start[k * 3 + 1] = y * 18; start[k * 3 + 2] = z * 12;
+  home[k * 3] = r - HALF; home[k * 3 + 1] = HALF - c; home[k * 3 + 2] = 0;
+}
+const cellKey = ([r, c]) => r * N + c;
+const cornerKeys = new Set(D.corners.map(cellKey));
+const centerKey = cellKey(D.special.center);
+const idKeys = ['1', '2', '3'].map(s => cellKey(D.special[s]));
+const targetKey = cellKey(D.special['2026']);
+
+// distance to nearest corner (grid graph distance)
+const cdist = new Float32Array(COUNT);
+for (let r = 0; r < N; r++) for (let c = 0; c < N; c++)
+  cdist[r * N + c] = Math.min(r + c, r + (N - 1 - c), (N - 1 - r) + c, (N - 1 - r) + (N - 1 - c));
+const MAXD = N - 1;
+
+// ---------- lights ----------
+const sphere = new THREE.SphereGeometry(0.3, 14, 10);
+const lightMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.0 });
+const lights = new THREE.InstancedMesh(sphere, lightMat, COUNT);
+lights.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+grid.add(lights);
+const col = new THREE.Color();
+for (let k = 0; k < COUNT; k++) lights.setColorAt(k, C.idle);
+
+// ---------- wires ----------
+const edges = [];
+for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+  if (r + 1 < N) edges.push(r * N + c, (r + 1) * N + c);
+  if (c + 1 < N) edges.push(r * N + c, r * N + c + 1);
+}
+const wirePos = new Float32Array(edges.length * 3);
+const wireGeo = new THREE.BufferGeometry();
+wireGeo.setAttribute('position', new THREE.BufferAttribute(wirePos, 3));
+const wireMat = new THREE.LineBasicMaterial({ color: C.wire, transparent: true, opacity: 0.55, depthWrite: false });
+const wires = new THREE.LineSegments(wireGeo, wireMat);
+wires.frustumCulled = false;
+grid.add(wires);
+
+// ---------- labels ----------
+function tag(html, color) {
+  const d = document.createElement('div');
+  d.className = 'tag';
+  d.style.color = color;
+  d.innerHTML = html;
+  wrap.insertBefore(d, document.getElementById('fade'));
+  return d;
+}
+const centerTag = tag('<b>596</b>', '#e8c170');
+const idTags = ['1', '2', '3'].map(s => tag(`<b>${s}</b><span class="co"></span>`, '#e3ada0'));
+const targetTag = tag('<b>2026</b> · 46,58', '#e8c170');
+['1', '2', '3'].forEach((s, j) => {
+  idTags[j].querySelector('.co').textContent = ` · ${D.target[s][0]},${D.target[s][1]}`;
+});
+function axisLabel(text) {
+  const d = document.createElement('div');
+  d.className = 'axis';
+  d.textContent = text;
+  wrap.insertBefore(d, document.getElementById('fade'));
+  return d;
+}
+// after the flip: world x = X - 40, world y = 46 - Y
+const axes = [
+  [axisLabel(`x ${D.xRange[0]}`), D.xRange[0] - 40, HALF + 1.6],
+  [axisLabel(`${D.xRange[1]}`), D.xRange[1] - 40, HALF + 1.6],
+  [axisLabel(`y ${D.yRange[0]}`), -HALF - 2.6, 46 - D.yRange[0]],
+  [axisLabel(`${D.yRange[1]}`), -HALF - 2.2, 46 - D.yRange[1]],
+];
+const steps = [...document.querySelectorAll('.step')];
+const stepVals = [...document.querySelectorAll('.step .v')];
+const fade = document.getElementById('fade');
+
+const tmpV = new THREE.Vector3();
+const m4 = new THREE.Matrix4();
+const q = new THREE.Quaternion();
+const scl = new THREE.Vector3();
+const pos = new Float32Array(COUNT * 3);
+
+function project(x, y, z) {
+  tmpV.set(x, y, z).applyMatrix4(grid.matrixWorld).project(camera);
+  return [(tmpV.x * 0.5 + 0.5) * W, (-tmpV.y * 0.5 + 0.5) * H];
+}
+function place(el, k, alpha, lift = 0.5) {
+  const [x, y] = project(pos[k * 3], pos[k * 3 + 1] + lift, pos[k * 3 + 2]);
+  el.style.left = x.toFixed(1) + 'px';
+  el.style.top = y.toFixed(1) + 'px';
+  el.style.opacity = alpha.toFixed(3);
+}
+
+function renderFrame(i) {
+  // positions
+  const u = smoother(ramp(i, ...T.untangle));
+  for (let k = 0; k < COUNT * 3; k++) pos[k] = start[k] + (home[k] - start[k]) * u;
+
+  // flip: half-turn about the vertical axis (a mirror image in the plane)
+  const f = smoother(ramp(i, ...T.flip));
+  grid.rotation.set(0, Math.PI * f, 0);
+  grid.position.set(0, 0, -HALF * Math.sin(Math.PI * f));   // keep the near edge from looming
+  grid.updateMatrixWorld();
+
+  // ripple from the four corners
+  const front = smooth(ramp(i, ...T.ripple)) * (MAXD + 3);
+  const idA = smooth(ramp(i, ...T.idTags));
+  const tgA = smooth(ramp(i, ...T.target));
+  const cenA = smooth(ramp(i, ...T.centerTag));
+
+  for (let k = 0; k < COUNT; k++) {
+    const d = cdist[k];
+    const reached = smooth((front - d) / 2.5);
+    col.copy(C.near).lerp(C.far, d / MAXD);
+    col.lerpColors(C.idle, col, reached);
+    let s = 1;
+    if (cornerKeys.has(k)) { col.copy(C.gold); s = 1.6; }
+    if (k === centerKey) { col.lerp(C.gold, cenA); s = Math.max(s, 1 + 0.8 * cenA); }
+    if (idKeys.includes(k)) { col.lerp(C.id, idA); s = Math.max(s, 1 + 0.7 * idA); }
+    if (k === targetKey) { col.lerp(C.gold, tgA); s = Math.max(s, 1 + 0.8 * tgA); }
+    lights.setColorAt(k, col);
+    q.identity();
+    scl.set(s, s, s);
+    tmpV.set(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]);
+    m4.compose(tmpV, q, scl);
+    lights.setMatrixAt(k, m4);
+  }
+  lights.instanceMatrix.needsUpdate = true;
+  lights.instanceColor.needsUpdate = true;
+
+  for (let e = 0; e < edges.length; e++) {
+    const k = edges[e];
+    wirePos[e * 3] = pos[k * 3]; wirePos[e * 3 + 1] = pos[k * 3 + 1]; wirePos[e * 3 + 2] = pos[k * 3 + 2];
+  }
+  wireGeo.attributes.position.needsUpdate = true;
+  wireMat.opacity = 0.32 + 0.3 * u;
+
+  renderer.render(scene, camera);
+
+  // labels (hidden while the grid is edge-on)
+  const side = Math.abs(Math.cos(Math.PI * f));
+  const vis = smooth((side - 0.6) / 0.3);
+  place(centerTag, centerKey, cenA * vis * (1 - idA * 0.0));
+  const coA = smooth(ramp(i, ...T.coords));
+  idTags.forEach((el, j) => {
+    place(el, idKeys[j], idA * vis);
+    const co = el.querySelector('.co');
+    co.style.display = coA > 0 ? 'inline' : 'none';
+    co.style.opacity = coA.toFixed(3);
+  });
+  place(targetTag, targetKey, tgA * vis);
+  const axA = smooth(ramp(i, ...T.axis));
+  for (const [el, x, y] of axes) {
+    const [sx, sy] = project(-x, y, 0);   // grid is flipped: local x = -world x
+    el.style.left = sx.toFixed(1) + 'px';
+    el.style.top = sy.toFixed(1) + 'px';
+    el.style.opacity = (axA * 0.9).toFixed(3);
+  }
+
+  // step list
+  let cur = 0;
+  STEP_AT.forEach((s, j) => { if (i >= s) cur = j; });
+  steps.forEach((el, j) => {
+    const on = j === cur ? smooth(ramp(i, STEP_AT[j], STEP_AT[j] + 4)) : 0;
+    const done = j < cur;
+    el.style.opacity = (done ? 0.55 : 0.28 + 0.72 * on).toFixed(3);
+  });
+  stepVals[0].style.opacity = cenA.toFixed(3);
+  stepVals[1].style.opacity = tgA.toFixed(3);
+
+  fade.style.opacity = (0.6 * (1 - smooth(ramp(i, ...T.fadeIn)) + smooth(ramp(i, ...T.fadeOut)))).toFixed(3);
+}
+
+window.FRAME_COUNT = F;
+window.renderFrame = renderFrame;
+renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>
