@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0e1319; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; overflow: hidden;
+          font-family: "Helvetica Neue", Arial, sans-serif; color: #d9dde6; }
+  canvas { display: block; }
+  .steps { position: absolute; width: 230px; }
+  #steps1 { left: 26px; top: 24px; }
+  #steps2 { right: 22px; bottom: 18px; text-align: right; }
+  .step { margin-bottom: 14px; opacity: 0.3; }
+  .step .t { font-size: 13px; color: #e6e9ef; font-weight: 600; letter-spacing: 0.3px; }
+  .step .s { font-size: 11px; color: #8b93a6; letter-spacing: 0.3px; margin-top: 3px; }
+  .step .v { color: #e8c170; font-weight: 600; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px;
+         vertical-align: 1px; }
+  .tag { position: absolute; font-size: 11px; letter-spacing: 0.4px; white-space: nowrap;
+         padding: 1px 5px; opacity: 0; color: #e8c170; font-weight: 600;
+         background: rgba(14, 19, 25, 0.8); border-radius: 3px; }
+  #fade { position: absolute; inset: 0; background: #0e1319; opacity: 1; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div class="steps" id="steps1">
+    <div class="step"><div class="t"><span class="dot" style="background:#c3ccdb"></span>Given locations</div><div class="s"><span id="nA"></span> are at fixed coordinates</div></div>
+    <div class="step"><div class="t"><span class="dot" style="background:#5fae9e"></span>Follow the instructions</div><div class="s"><span id="nP"></span> more, one step at a time</div></div>
+    <div class="step"><div class="t"><span class="dot" style="background:#e8c170"></span>Reach the shovel</div><div class="s">SHOVEL at <span class="v" id="vS"></span></div></div>
+  </div>
+  <div class="steps" id="steps2">
+    <div class="step"><div class="t">Some only pin each other down<span class="dot" style="background:#9b8fd8;margin:0 0 0 6px"></span></div><div class="s"><span id="nS"></span> more, solved as one linear system</div></div>
+    <div class="step"><div class="t">Find the X<span class="dot" style="background:#e8c170;margin:0 0 0 6px"></span></div><div class="s">X at <span class="v" id="vX"></span></div></div>
+  </div>
+  <div class="tag" id="tagS">SHOVEL</div>
+  <div class="tag" id="tagX">X</div>
+  <div id="fade"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+const D = window.DAY7;
+const W = 800, H = 450, FR = 170;
+const BG = '#0e1319';
+
+document.getElementById('nA').textContent = D.counts.anchors;
+document.getElementById('nP').textContent = D.counts.prop;
+document.getElementById('nS').textContent = D.counts.sys;
+document.getElementById('vS').textContent = D.answers.shovel;
+document.getElementById('vX').textContent = D.answers.x;
+
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const smooth = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const smoother = x => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+const ramp = (i, a, b) => clamp01((i - a) / (b - a));
+
+// ---------- timeline ----------
+const T = {
+  fadeIn: [0, 8],
+  prop: [12, 64],          // rounds 1..R appear
+  path: [68, 92],          // the chain of steps to SHOVEL turns gold
+  sysIn: [98, 104],        // jointly-solved points appear, scattered
+  settle: [106, 136],      // ...and settle into place
+  xMark: [138, 146],
+  fadeOut: [162, 170],
+};
+const STEP_AT = [0, 12, 68, 98, 138];
+const R = D.rounds;
+const roundStart = r => T.prop[0] + (r - 1) * (T.prop[1] - T.prop[0] - 4) / R;
+const APPEAR = 5; // frames for one point to fade in
+
+// ---------- renderer / scene ----------
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 1, 600);
+scene.add(new THREE.HemisphereLight('#c9d4ec', '#1a1c22', 1.4));
+const sun = new THREE.DirectionalLight('#fff2de', 1.5);
+sun.position.set(-40, 50, 90);
+scene.add(sun);
+
+const C = {
+  bg: new THREE.Color(BG),
+  anchor: new THREE.Color('#c3ccdb'),
+  prop: new THREE.Color('#5fae9e'),
+  sys: new THREE.Color('#9b8fd8'),
+  gold: new THREE.Color('#e8c170'),
+  wire: new THREE.Color('#3b5466'),
+  sysWire: new THREE.Color('#4a4770'),
+};
+
+// ---------- seeded scatter for the jointly-solved points ----------
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rnd = mulberry32(20261207);
+const P = D.pts;
+const N = P.length;
+const scatter = new Float32Array(N * 2);
+for (let k = 0; k < N; k++) {
+  const a = rnd() * Math.PI * 2, r = 4 + rnd() * 9;
+  scatter[2 * k] = Math.cos(a) * r; scatter[2 * k + 1] = Math.sin(a) * r;
+}
+
+// ---------- points ----------
+const sphere = new THREE.SphereGeometry(0.42, 14, 10);
+const mat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.0 });
+const dots = new THREE.InstancedMesh(sphere, mat, N);
+dots.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(dots);
+for (let k = 0; k < N; k++) dots.setColorAt(k, C.anchor);
+
+// ---------- wires (vertex colours lerped from the background act as opacity) ----------
+const segs = []; // [a, b, kind]  kind 0: derivation, 1: system constraint
+for (let k = 0; k < N; k++) for (const q of P[k][4]) segs.push([q, k, 0]);
+for (const [a, b] of D.sysEdges) segs.push([a, b, 1]);
+const wPos = new Float32Array(segs.length * 6);
+const wCol = new Float32Array(segs.length * 6);
+const wGeo = new THREE.BufferGeometry();
+wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+wGeo.setAttribute('color', new THREE.BufferAttribute(wCol, 3));
+const wires = new THREE.LineSegments(wGeo, new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false }));
+wires.frustumCulled = false;
+scene.add(wires);
+
+// ---------- X marker ----------
+const xGroup = new THREE.Group();
+const barGeo = new THREE.BoxGeometry(5.2, 0.7, 0.4);
+const goldMat = new THREE.MeshStandardMaterial({ color: C.gold, roughness: 0.45 });
+for (const r of [Math.PI / 4, -Math.PI / 4]) {
+  const b = new THREE.Mesh(barGeo, goldMat); b.rotation.z = r; xGroup.add(b);
+}
+xGroup.position.set(P[D.x][0], P[D.x][1], 1.0);
+scene.add(xGroup);
+
+// shovel ring
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.16, 10, 48), goldMat);
+ring.position.set(P[D.shovel][0], P[D.shovel][1], 0);
+scene.add(ring);
+
+// ---------- per-frame state ----------
+const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+const col = new THREE.Color();
+const cur = new Float32Array(N * 2);
+
+// the spine: walk back from SHOVEL, always to the most recently found parent
+const spine = [D.shovel];
+while (P[spine[spine.length - 1]][4].length) {
+  const k = spine[spine.length - 1];
+  spine.push(P[k][4].reduce((a, b) => (P[b][3] > P[a][3] ? b : a)));
+}
+spine.reverse(); // anchor ... SHOVEL
+const spineT = new Map(); // point -> frame it turns gold
+spine.forEach((k, j) => spineT.set(k, T.path[0] + j * (T.path[1] - T.path[0]) / (spine.length - 1)));
+
+// gold tubes along the spine, grown one hop at a time
+const tubeGeo = new THREE.CylinderGeometry(0.17, 0.17, 1, 8, 1);
+tubeGeo.translate(0, 0.5, 0);
+const tubes = [];
+for (let j = 1; j < spine.length; j++) {
+  const a = P[spine[j - 1]], b = P[spine[j]];
+  const t = new THREE.Mesh(tubeGeo, goldMat);
+  t.position.set(a[0], a[1], 0);
+  t.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2;
+  t.userData = { len: Math.hypot(b[0] - a[0], b[1] - a[1]), t0: spineT.get(spine[j - 1]), t1: spineT.get(spine[j]) };
+  scene.add(t); tubes.push(t);
+}
+
+function pointState(k, i) {
+  // returns [appear 0..1, position x, y]; sets col
+  const p = P[k], kind = p[2];
+  const g = spineT.has(k) ? 0.9 * smooth(ramp(i, spineT.get(k) - 2, spineT.get(k) + 2)) : 0;
+  if (kind === 0) {
+    col.copy(C.anchor).lerp(C.gold, g);
+    return [1, p[0], p[1]];
+  }
+  if (kind === 1) {
+    const t0 = roundStart(p[3]);
+    const a = smooth(ramp(i, t0, t0 + APPEAR));
+    col.copy(C.prop).lerp(C.gold, g);
+    return [a, p[0], p[1]];
+  }
+  const a = smooth(ramp(i, T.sysIn[0], T.sysIn[1]));
+  const s = smoother(ramp(i, T.settle[0], T.settle[1]));
+  col.copy(C.sys);
+  return [a, p[0] + scatter[2 * k] * (1 - s), p[1] + scatter[2 * k + 1] * (1 - s)];
+}
+
+const project = (x, y, z) => {
+  v3.set(x, y, z).project(camera);
+  return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H];
+};
+
+const steps = [...document.querySelectorAll('.step')];
+const tagS = document.getElementById('tagS'), tagX = document.getElementById('tagX');
+const fade = document.getElementById('fade');
+
+window.FRAME_COUNT = FR;
+window.renderFrame = function (i) {
+  // still camera, gently tilted
+  camera.position.set(0, -17, 116);
+  camera.lookAt(0, -1.2, 0);
+  camera.updateMatrixWorld();
+
+  const appear = new Float32Array(N);
+  for (let k = 0; k < N; k++) {
+    const [a, x, y] = pointState(k, i);
+    appear[k] = a; cur[2 * k] = x; cur[2 * k + 1] = y;
+    const sc = a < 1e-3 ? 1e-4 : (0.4 + 0.6 * a) * (P[k][2] === 2 ? 0.9 : 1);
+    m4.compose(v3.set(x, y, 0), q4, s3.set(sc, sc, sc));
+    dots.setMatrixAt(k, m4);
+    col.lerp(C.bg, 1 - a);
+    dots.setColorAt(k, col);
+  }
+  dots.instanceMatrix.needsUpdate = true;
+  dots.instanceColor.needsUpdate = true;
+
+  const sysWireA = smooth(ramp(i, T.settle[1] - 12, T.settle[1] + 4));
+  for (let s = 0; s < segs.length; s++) {
+    const [a, b, kind] = segs[s];
+    let c, alpha;
+    if (kind === 0) {
+      alpha = 0.75 * Math.min(appear[a], appear[b]);
+      c = col.copy(C.wire);
+      if (spineT.has(a) && spineT.has(b) && Math.abs(spine.indexOf(a) - spine.indexOf(b)) === 1) {
+        const g = smooth(ramp(i, spineT.get(b) - 2, spineT.get(b) + 2));
+        c.lerp(C.gold, 0.95 * g); alpha = alpha + 0.25 * g;
+      }
+    } else {
+      alpha = 0.8 * sysWireA;
+      c = col.copy(C.sysWire);
+    }
+    c.lerp(C.bg, 1 - alpha);
+    for (let e = 0; e < 2; e++) {
+      const k = e ? b : a;
+      wPos[s * 6 + e * 3] = cur[2 * k]; wPos[s * 6 + e * 3 + 1] = cur[2 * k + 1]; wPos[s * 6 + e * 3 + 2] = -0.2;
+      wCol[s * 6 + e * 3] = c.r; wCol[s * 6 + e * 3 + 1] = c.g; wCol[s * 6 + e * 3 + 2] = c.b;
+    }
+  }
+  wGeo.attributes.position.needsUpdate = true;
+  wGeo.attributes.color.needsUpdate = true;
+
+  for (const t of tubes) {
+    const g = ramp(i, t.userData.t0, t.userData.t1);
+    t.visible = g > 0.001;
+    t.scale.set(1, Math.max(1e-3, g * t.userData.len), 1);
+  }
+
+  const ringA = smooth(ramp(i, T.path[1] - 6, T.path[1] + 2));
+  ring.visible = ringA > 0.01; ring.scale.setScalar(0.6 + 0.4 * ringA);
+  const xA = smooth(ramp(i, T.xMark[0], T.xMark[1]));
+  xGroup.visible = xA > 0.01; xGroup.scale.setScalar(xA);
+
+  renderer.render(scene, camera);
+
+  // labels
+  steps.forEach((el, k) => {
+    const on = smooth(ramp(i, STEP_AT[k], STEP_AT[k] + 6));
+    const next = k + 1 < STEP_AT.length ? STEP_AT[k + 1] : Infinity;
+    const dim = (k === 2 || k === 4) ? 0 : smooth(ramp(i, next, next + 6)) * 0.35;
+    el.style.opacity = (0.0 + on * (1 - dim)).toFixed(3);
+  });
+  let [sx, sy] = project(P[D.shovel][0], P[D.shovel][1], 0);
+  tagS.style.left = (sx - 20) + 'px'; tagS.style.top = (sy - 8) + 'px';
+  tagS.style.transform = 'translateX(-100%)';
+  tagS.style.opacity = ringA.toFixed(3);
+  let [xx, xy] = project(P[D.x][0], P[D.x][1], 0.6);
+  tagX.style.left = (xx + 24) + 'px'; tagX.style.top = (xy - 8) + 'px';
+  tagX.style.opacity = xA.toFixed(3);
+
+  const f = Math.max(1 - smooth(ramp(i, T.fadeIn[0], T.fadeIn[1])), smooth(ramp(i, T.fadeOut[0], T.fadeOut[1])));
+  fade.style.opacity = f.toFixed(3);
+};
+
+window.renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>

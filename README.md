@@ -102,4 +102,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_06/day_06.webp" alt="Day 06" width="99%">
 </p>
+
+### Day 07 - Lava Flows
+
+<p>
+  <img src="/animations/day_07/day_07.webp" alt="Day 07" width="99%">
+</p>
 <!-- animations:end -->
