@@ -110,4 +110,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_07/day_07.webp" alt="Day 07" width="99%">
 </p>
+
+### Day 08 - Word Pass
+
+<p>
+  <img src="/animations/day_08/day_08.webp" alt="Day 08" width="99%">
+</p>
 <!-- animations:end -->

@@ -29,5 +29,6 @@
   "model": "claude-opus-5-5",
   "effort": "medium",
   "title": "Word Pass",
-  "clean": true
+  "clean": true,
+  "animated": true
 }

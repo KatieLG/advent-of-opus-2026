@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0e1319; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; overflow: hidden;
+          font-family: "Helvetica Neue", Arial, sans-serif; color: #d9dde6; }
+  canvas { display: block; }
+  .lbl { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+  .num { font-size: 10px; color: #5d6878; letter-spacing: 0.2px; }
+  .tick { font-size: 10px; color: #6b7686; }
+  #seedLbl { font-size: 11px; color: #8b93a6; letter-spacing: 1.5px; text-transform: uppercase; }
+  .cap { position: absolute; left: 0; width: 800px; text-align: center; font-size: 13px;
+         color: #b9c0cc; letter-spacing: 0.3px; }
+  .cap b { color: #efe7d6; font-weight: 600; }
+  .cap .dim { color: #7c8596; }
+  #axisLbl { font-size: 10px; color: #6b7686; letter-spacing: 0.5px; text-transform: uppercase; }
+  #chain { position: absolute; left: 0; width: 800px; text-align: center; font-size: 13px;
+           color: #c9ced8; font-variant-numeric: tabular-nums; letter-spacing: 0.2px; }
+  #chain > span { opacity: 0; }
+  #chain .ar { color: #6b7686; margin: 0 6px; }
+  #chain .ans { font-weight: 700; }
+  #fade { position: absolute; inset: 0; background: #0e1319; opacity: 1; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div id="ov" style="position:absolute;inset:0">
+    <div id="labels"></div>
+    <div class="cap" id="cap1"></div>
+    <div class="cap" id="cap2"></div>
+    <div id="chain"></div>
+  </div>
+  <div id="fade"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const D = window.DAY8;
+const W = 800, H = 450, FR = 200;
+const BG = '#0e1319';
+const SEED = D.seed, STR = D.str, L0 = SEED.length, NS = STR.length;
+
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const smooth = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const smoother = x => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+const ramp = (i, a, b) => clamp01((i - a) / (b - a));
+
+// ---------- timeline ----------
+const STEP0 = 12, STEP_LEN = 13;                 // growth steps 1..5
+const stepStart = n => STEP0 + (n - 1) * STEP_LEN;
+const CAM_MOVE = [76, 92];                       // glide down from the row to the whole scene
+const CAM_OFF = 4.0;
+const AXIS_IN = [84, 94];
+const HOP0 = 98, HOP_LEN = 12, HOP_DRAW = 9;     // trace-back hops
+const CHAIN = D.chain.map(c => BigInt(c[0]));    // 0-based positions
+const NH = CHAIN.length - 1;
+const hopStart = h => HOP0 + h * HOP_LEN;
+const FINAL = hopStart(NH) + 1;                  // seed letter lights up
+const FADE_OUT = [188, 200];
+
+// ---------- renderer / scene ----------
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+const camera = new THREE.PerspectiveCamera(24, W / H, 1, 300);
+camera.position.set(0, 2, 50);
+camera.lookAt(0, 0.8, 0);
+camera.updateMatrixWorld();
+scene.add(new THREE.HemisphereLight('#c9d4ec', '#1a1c22', 1.3));
+const sun = new THREE.DirectionalLight('#fff2de', 1.6);
+sun.position.set(-30, 40, 70);
+scene.add(sun);
+
+const C = {
+  bg: new THREE.Color(BG),
+  slot: new THREE.Color('#18202a'),
+  seedSlot: new THREE.Color('#222c38'),
+  src: new THREE.Color('#34485a'),
+  dst: new THREE.Color('#2a3a4a'),
+  axis: new THREE.Color('#3e4c5c'),
+  arc: new THREE.Color('#efe7d6'),
+  dot: new THREE.Color('#a8a294'),
+};
+const LETTER_COL = { f: '#5fae9e', r: '#9b8fd8', o: '#6f9fd8', s: '#d98f7a', t: '#e3c27a' };
+
+// ---------- layout ----------
+const PITCH = 1.5, ROW_Y = 6, TILE = 1.2;
+const slotX = p => -((NS - 1) * PITCH) / 2 + p * PITCH;
+const AXIS_Y = -2.5, AX0 = -14, AX1 = 14, DEC = 14;
+const axisX = p1 => AX0 + (AX1 - AX0) * Math.log10(p1) / DEC;   // p1: 1-based position
+
+function toScreen(x, y, z = 0) {
+  const v = new THREE.Vector3(x, y, z).project(camera);
+  return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H];
+}
+function addLabel(cls, html, x, y, id) {
+  const el = document.createElement('div');
+  el.className = 'lbl ' + cls;
+  el.innerHTML = html;
+  if (id) el.id = id;
+  const [sx, sy] = toScreen(x, y);
+  el.style.left = sx + 'px'; el.style.top = sy + 'px';
+  document.getElementById('labels').appendChild(el);
+  return el;
+}
+
+// ---------- slots ----------
+const slotGeo = new RoundedBoxGeometry(TILE + 0.12, TILE + 0.12, 0.12, 3, 0.14);
+for (let p = 0; p < NS; p++) {
+  const m = new THREE.Mesh(slotGeo, new THREE.MeshStandardMaterial({
+    color: p < L0 ? C.seedSlot : C.slot, roughness: 0.9 }));
+  m.position.set(slotX(p), ROW_Y, -0.35);
+  scene.add(m);
+  addLabel('num', String(p + 1), slotX(p), ROW_Y - 1.25);
+}
+addLabel('', 'seed', (slotX(0) + slotX(L0 - 1)) / 2, ROW_Y + 1.35, 'seedLbl');
+
+// highlight plates for the copied window and its destination
+const plateGeo = new RoundedBoxGeometry(1, TILE + 0.34, 0.08, 3, 0.04);
+const srcPlate = new THREE.Mesh(plateGeo, new THREE.MeshBasicMaterial({ color: C.bg.clone(), toneMapped: false }));
+const dstPlate = new THREE.Mesh(plateGeo, new THREE.MeshBasicMaterial({ color: C.bg.clone(), toneMapped: false }));
+for (const pl of [srcPlate, dstPlate]) { pl.position.z = -0.48; scene.add(pl); }
+
+// ---------- tiles ----------
+const tileGeo = new RoundedBoxGeometry(TILE, TILE, 0.36, 4, 0.14);
+const glyphGeo = new THREE.PlaneGeometry(TILE, TILE);
+const tileMat = {}, glyphMat = {};
+for (const ch of Object.keys(LETTER_COL)) {
+  tileMat[ch] = new THREE.MeshStandardMaterial({ color: LETTER_COL[ch], roughness: 0.55 });
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#121820';
+  g.font = '600 76px "Helvetica Neue", Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(ch, 64, 60);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  glyphMat[ch] = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false });
+}
+// source of every appended letter, and the step that appends it
+const srcOf = [], stepOf = [];
+{
+  let len = L0;
+  for (let n = 1; len < NS; n++) {
+    for (let k = 0; k < n && len < NS; k++) {
+      // letter at n-1+k lands at len + (n-1-k)
+      srcOf[len + (n - 1 - k)] = n - 1 + k;
+      stepOf[len + (n - 1 - k)] = n;
+    }
+    len += n;
+  }
+}
+const tiles = [];
+for (let p = 0; p < NS; p++) {
+  const ch = STR[p];
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(tileGeo, tileMat[ch]));
+  const gl = new THREE.Mesh(glyphGeo, glyphMat[ch]);
+  gl.position.z = 0.185;
+  g.add(gl);
+  scene.add(g);
+  tiles.push(g);
+}
+
+// gold-ish ring behind the answer letter
+const ring = new THREE.Mesh(new RoundedBoxGeometry(TILE + 0.3, TILE + 0.3, 0.1, 3, 0.2),
+  new THREE.MeshBasicMaterial({ color: C.bg.clone(), toneMapped: false }));
+scene.add(ring);
+
+// ---------- axis ----------
+const axisMat = new THREE.MeshBasicMaterial({ color: C.bg.clone(), toneMapped: false });
+const axisLine = new THREE.Mesh(new THREE.BoxGeometry(AX1 - AX0, 0.05, 0.05), axisMat);
+axisLine.position.set((AX0 + AX1) / 2, AXIS_Y, 0);
+scene.add(axisLine);
+const tickGeo = new THREE.BoxGeometry(0.05, 0.4, 0.05);
+const axisLabels = [];
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+for (let e = 0; e <= DEC; e += 2) {
+  const t = new THREE.Mesh(tickGeo, axisMat);
+  t.position.set(AX0 + (AX1 - AX0) * e / DEC, AXIS_Y, 0);
+  scene.add(t);
+  const txt = e === 0 ? '1' : e === 2 ? '100' : '10' + [...String(e)].map(d => SUP[+d]).join('');
+  axisLabels.push(addLabel('tick', txt, t.position.x, AXIS_Y - 0.9));
+}
+axisLabels.push(addLabel('', 'position, log scale', (AX0 + AX1) / 2, AXIS_Y - 1.8, 'axisLbl'));
+
+// ---------- trace-back hops ----------
+const posOf = (p, isSrc) => {  // where a hop starts/ends for 0-based position p
+  if (p < BigInt(NS)) return new THREE.Vector3(slotX(Number(p)), ROW_Y + TILE / 2 + 0.25, 0.3);
+  return new THREE.Vector3(axisX(Number(p + 1n)), AXIS_Y, 0);
+};
+const hops = [];
+const beadMat = new THREE.MeshStandardMaterial({ color: C.arc, roughness: 0.4, emissive: '#3a352c' });
+const arcMat = new THREE.MeshBasicMaterial({ color: C.arc, toneMapped: false });
+const dotGeo = new THREE.SphereGeometry(0.17, 16, 12);
+const SEG = 80, RAD = 6;
+for (let h = 0; h < NH; h++) {
+  const a = CHAIN[h], b = CHAIN[h + 1];
+  let curve;
+  const A = posOf(a), B = posOf(b);
+  if (a >= BigInt(NS) && b >= BigInt(NS)) {           // along the axis
+    const hgt = 0.7 + 0.28 * A.distanceTo(B);
+    curve = new THREE.QuadraticBezierCurve3(A, new THREE.Vector3((A.x + B.x) / 2, A.y + 2 * hgt, 0), B);
+  } else if (a >= BigInt(NS)) {                       // axis up into the row
+    const Bl = new THREE.Vector3(B.x, ROW_Y - TILE / 2 - 0.9, 0.3);
+    curve = new THREE.CubicBezierCurve3(A, new THREE.Vector3(A.x, A.y + 5, 0.2),
+      new THREE.Vector3(Bl.x, Bl.y - 4.5, 0.3), Bl);
+  } else {                                            // within the row
+    const hgt = 0.8 + 0.1 * A.distanceTo(B);
+    curve = new THREE.QuadraticBezierCurve3(A, new THREE.Vector3((A.x + B.x) / 2, A.y + 2 * hgt, 0.3), B);
+  }
+  const geo = new THREE.TubeGeometry(curve, SEG, 0.055, RAD, false);
+  const mesh = new THREE.Mesh(geo, arcMat);
+  geo.setDrawRange(0, 0);
+  scene.add(mesh);
+  const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: C.dot, toneMapped: false }));
+  dot.position.copy(curve.getPoint(1));
+  dot.visible = false;
+  scene.add(dot);
+  hops.push({ curve, geo, mesh, dot, inRow: b < BigInt(NS) });
+}
+const startDot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: C.dot, toneMapped: false }));
+startDot.position.copy(posOf(CHAIN[0]));
+scene.add(startDot);
+const bead = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 14), beadMat);
+scene.add(bead);
+
+// ---------- captions ----------
+const cap1 = document.getElementById('cap1'), cap2 = document.getElementById('cap2');
+cap1.style.top = (toScreen(0, ROW_Y - 2.35)[1] - 9) + 'px';
+cap2.style.top = (toScreen(0, AXIS_Y - 3.9)[1] - 9) + 'px';
+cap2.innerHTML = 'Far too long to build: <b>trace one letter back</b> <span class="dim">— every letter is a copy of an earlier one</span>';
+const stepCaps = [];
+for (let n = 1; n <= D.steps; n++) {
+  stepCaps.push(`<b>Step ${n}</b> <span class="dim">·</span> copy ${n === 1 ? 'letter 1' : `letters ${n}–${2 * n - 1}`}, <b>reversed</b>, onto the end`);
+}
+const fmt = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const chainEl = document.getElementById('chain');
+chainEl.style.top = (toScreen(0, AXIS_Y - 5.5)[1] - 9) + 'px';
+const chainSpans = [];
+CHAIN.forEach((p, h) => {
+  const s = document.createElement('span');
+  s.innerHTML = (h ? '<span class="ar">→</span>' : '') + fmt(String(p + 1n));
+  chainEl.appendChild(s); chainSpans.push(s);
+});
+{
+  const s = document.createElement('span');
+  s.innerHTML = `<span class="ar">=</span><span class="ans" style="color:${LETTER_COL[D.letter]}">${D.letter}</span>`;
+  chainEl.appendChild(s); chainSpans.push(s);
+}
+const seedLbl = document.getElementById('seedLbl');
+const fade = document.getElementById('fade');
+const ov = document.getElementById('ov');
+const BASE_ROW_SY = toScreen(0, ROW_Y)[1];
+
+// ---------- frame ----------
+const tmp = new THREE.Color();
+function renderFrame(i) {
+  // overlay fade in / out
+  fade.style.opacity = (1 - smooth(ramp(i, 0, 10)) + smooth(ramp(i, FADE_OUT[0], FADE_OUT[1]))).toFixed(3);
+
+  // camera: centred on the row while it grows, then glides to show the axis too
+  const off = CAM_OFF * (1 - smoother(ramp(i, CAM_MOVE[0], CAM_MOVE[1])));
+  camera.position.set(0, 2 + off, 50);
+  camera.lookAt(0, 0.8 + off, 0);
+  camera.updateMatrixWorld();
+  ov.style.transform = `translateY(${(toScreen(0, ROW_Y)[1] - BASE_ROW_SY).toFixed(2)}px)`;
+
+  // which growth step is active
+  let active = 0;
+  for (let n = 1; n <= D.steps; n++) if (i >= stepStart(n)) active = n;
+
+  // plates
+  let srcK = 0;
+  if (active) {
+    const t0 = stepStart(active);
+    const n = active, len = L0 + n * (n - 1) / 2;
+    srcK = smooth(ramp(i, t0, t0 + 3)) * (1 - smooth(ramp(i, t0 + 10, t0 + 13)));
+    srcPlate.scale.x = dstPlate.scale.x = n * PITCH - PITCH + TILE + 0.22;
+    srcPlate.position.set((slotX(n - 1) + slotX(2 * n - 2)) / 2, ROW_Y, -0.48);
+    dstPlate.position.set((slotX(len) + slotX(len + n - 1)) / 2, ROW_Y, -0.48);
+  }
+  srcPlate.material.color.copy(C.bg).lerp(C.src, srcK);
+  dstPlate.material.color.copy(C.bg).lerp(C.dst, srcK);
+  srcPlate.visible = dstPlate.visible = srcK > 0.001;
+
+  // tiles
+  for (let p = 0; p < NS; p++) {
+    const g = tiles[p];
+    let x = slotX(p), y = ROW_Y, z = 0;
+    if (p >= L0) {
+      const t0 = stepStart(stepOf[p]) + 3;
+      const u = smoother(ramp(i, t0, t0 + 8));
+      if (i < t0) { g.visible = false; continue; }
+      g.visible = true;
+      const xs = slotX(srcOf[p]), xd = slotX(p);
+      const hgt = 1.3 + 0.11 * Math.abs(xd - xs);
+      x = xs + (xd - xs) * u;
+      y = ROW_Y + 4 * hgt * u * (1 - u);
+      z = 1.2 * Math.sin(Math.PI * u);
+    } else g.visible = true;
+    g.position.set(x, y, z);
+  }
+
+  // step / phase captions
+  const capFade = 4;
+  if (active) {
+    const t0 = stepStart(active);
+    cap1.innerHTML = stepCaps[active - 1];
+    const fin = active === 1 ? smooth(ramp(i, t0, t0 + capFade)) : 1;
+    const fout = 1 - smooth(ramp(i, AXIS_IN[0] - 4, AXIS_IN[0]));
+    cap1.style.opacity = (fin * fout).toFixed(3);
+  } else cap1.style.opacity = 0;
+  cap2.style.opacity = smooth(ramp(i, AXIS_IN[0], AXIS_IN[1])).toFixed(3);
+  seedLbl.style.opacity = 1;
+
+  // axis
+  const ax = smooth(ramp(i, AXIS_IN[0], AXIS_IN[1]));
+  axisMat.color.copy(C.bg).lerp(C.axis, ax);
+  axisLabels.forEach(el => el.style.opacity = ax.toFixed(3));
+  startDot.material.color.copy(C.bg).lerp(C.arc, smooth(ramp(i, AXIS_IN[1] - 2, AXIS_IN[1] + 2)));
+  chainSpans[0].style.opacity = smooth(ramp(i, AXIS_IN[1] - 2, AXIS_IN[1] + 2)).toFixed(3);
+
+  // hops
+  let beadPos = null;
+  for (let h = 0; h < NH; h++) {
+    const hp = hops[h];
+    const t0 = hopStart(h);
+    const u = smoother(ramp(i, t0, t0 + HOP_DRAW));
+    hp.geo.setDrawRange(0, Math.floor(u * SEG) * RAD * 6);
+    hp.mesh.visible = u > 0;
+    hp.dot.visible = !hp.inRow && i >= t0 + HOP_DRAW;
+    if (hp.dot.visible) hp.dot.material.color.copy(C.bg).lerp(C.dot, smooth(ramp(i, t0 + HOP_DRAW, t0 + HOP_DRAW + 3)));
+    if (i >= t0 - 1 && i <= t0 + HOP_DRAW) beadPos = hp.curve.getPoint(u);
+    chainSpans[h + 1].style.opacity = smooth(ramp(i, t0 + HOP_DRAW - 2, t0 + HOP_DRAW + 2)).toFixed(3);
+  }
+  if (!beadPos && i >= AXIS_IN[1] && i < FINAL) {
+    // resting at the end of the last finished hop
+    let h = -1;
+    for (let k = 0; k < NH; k++) if (i > hopStart(k) + HOP_DRAW) h = k;
+    if (h < 0) beadPos = hops[0].curve.getPoint(0);
+    else if (h === NH - 1) beadPos = hops[h].curve.getPoint(1);
+    else {
+      // between hops; if the next hop starts elsewhere (bottom -> top of a tile), slip behind the tile
+      const a = hops[h].curve.getPoint(1), b = hops[h + 1].curve.getPoint(0);
+      const t1 = hopStart(h) + HOP_DRAW;
+      beadPos = a.clone().lerp(b, smooth(ramp(i, t1, hopStart(h + 1) - 1)));
+      if (a.distanceTo(b) > 0.01 && i > t1 && i < hopStart(h + 1) - 1) beadPos.z = -0.8;
+    }
+  }
+  const beadIn = smooth(ramp(i, AXIS_IN[1] - 2, AXIS_IN[1] + 3));
+  const beadOut = 1 - smooth(ramp(i, FINAL - 2, FINAL + 3));
+  bead.visible = !!beadPos || (i >= FINAL - 2 && i < FINAL + 3);
+  if (beadPos) bead.position.copy(beadPos);
+  else if (bead.visible) bead.position.copy(hops[NH - 1].curve.getPoint(1));
+  bead.scale.setScalar(Math.max(0.001, beadIn * beadOut));
+
+  // tiles touched by the trace lift a little; the answer gets a ring
+  for (let h = 0; h < NH; h++) {
+    if (!hops[h].inRow) continue;
+    const p = Number(CHAIN[h + 1]);
+    const t1 = hopStart(h) + HOP_DRAW;
+    tiles[p].position.y += 0.28 * smooth(ramp(i, t1 - 2, t1 + 3));
+  }
+  const fin = smooth(ramp(i, FINAL, FINAL + 6));
+  const ans = Number(CHAIN[NH]);
+  ring.position.set(slotX(ans), tiles[ans].position.y, -0.2);
+  ring.material.color.copy(C.bg).lerp(C.arc, fin);
+  ring.visible = fin > 0.001;
+  chainSpans[NH + 1].style.opacity = fin.toFixed(3);
+
+  renderer.render(scene, camera);
+}
+
+window.FRAME_COUNT = FR;
+window.renderFrame = renderFrame;
+renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>
