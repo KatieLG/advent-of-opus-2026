@@ -14,3 +14,5 @@ def ch(p):
         p=N-1+(N-1-k)
     return seed[p]
 print(''.join(ch(st-1+i) for i in range(ln)))
+st+=100000000000000
+print(''.join(ch(st-1+i) for i in range(ln)))

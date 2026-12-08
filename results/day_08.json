@@ -13,7 +13,14 @@
       "accepted_at": "2026-12-08T05:00:16.337219+00:00"
     },
     "2": {
-      "attempts": []
+      "attempts": [
+        {
+          "answer": "hgqnvjrchhjqrchg",
+          "outcome": "CORRECT",
+          "at": "2026-12-08T05:00:23.122036+00:00"
+        }
+      ],
+      "accepted_at": "2026-12-08T05:00:23.122036+00:00"
     }
   },
   "runner": "github",
