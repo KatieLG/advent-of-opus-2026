@@ -118,4 +118,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_08/day_08.webp" alt="Day 08" width="99%">
 </p>
+
+### Day 09 - Peaceful Parlor
+
+<p>
+  <img src="/animations/day_09/day_09.webp" alt="Day 09" width="99%">
+</p>
 <!-- animations:end -->

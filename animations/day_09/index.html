@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0d1216; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; overflow: hidden;
+          font-family: "Helvetica Neue", Arial, sans-serif; color: #c9d0d6; }
+  canvas { display: block; }
+  #legend { position: absolute; left: 0; width: 800px; bottom: 18px; text-align: center;
+            font-size: 12.5px; letter-spacing: 0.3px; }
+  #legend > span { display: inline-block; margin: 0 16px; opacity: 0; }
+  #legend i { display: inline-block; width: 18px; height: 5px; border-radius: 3px;
+              vertical-align: middle; margin: -2px 7px 0 0; }
+  #legend .dim { color: #75808a; }
+  #fade { position: absolute; inset: 0; background: #0d1216; opacity: 1; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div id="legend">
+    <span id="lg0"><i style="background:#b9805a"></i>intact trace</span>
+    <span id="lg1"><i style="background:#e5c272"></i>forced by its neighbours <span class="dim">· part 1</span></span>
+    <span id="lg2"><i style="background:#6fbfae"></i>closes a single loop <span class="dim">· part 2</span></span>
+  </div>
+  <div id="fade"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const D = window.DAY9;
+const W = 800, H = 450, FR = 190;
+const BG = '#0d1216';
+const GW = D.w, GH = D.h, LOOP = D.loop, N = LOOP.length;
+
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const smooth = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const ramp = (i, a, b) => clamp01((i - a) / (b - a));
+
+// ---------- timeline ----------
+const NR = Math.max(...LOOP.map(t => t[3]));
+const P1 = 22, ROUND = 9, GROW = 10;              // part 1: one wave per propagation round
+const roundStart = k => P1 + (k - 1) * ROUND;
+const P2 = roundStart(NR) + GROW + 10;            // part 2: sweep once around the loop
+const SWEEP = 62;
+const FADE_OUT = [FR - 13, FR - 1];
+
+// ---------- renderer / scene ----------
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+const camera = new THREE.PerspectiveCamera(30, W / H, 1, 200);
+camera.position.set(0, -8.5, 20.5);
+camera.lookAt(0, -0.55, 0);
+scene.add(new THREE.HemisphereLight('#cfdbe8', '#141a1e', 1.25));
+const sun = new THREE.DirectionalLight('#fff1dc', 1.7);
+sun.position.set(-12, 10, 22);
+scene.add(sun);
+
+const C = {
+  plate: new THREE.Color('#1b3337'),
+  pad: new THREE.Color('#34585a'),
+  obs: new THREE.Color('#3b4250'),
+  given: new THREE.Color('#b9805a'),
+  forced: new THREE.Color('#e5c272'),
+  loop: new THREE.Color('#6fbfae'),
+  bead: new THREE.Color('#f3ead8'),
+};
+
+const cx = c => c - (GW - 1) / 2;
+const cy = r => (GH - 1) / 2 - r;
+
+// ---------- board ----------
+const plate = new THREE.Mesh(new RoundedBoxGeometry(GW + 0.7, GH + 0.7, 0.3, 4, 0.12),
+  new THREE.MeshStandardMaterial({ color: C.plate, roughness: 0.85 }));
+plate.position.z = -0.15;
+scene.add(plate);
+
+const obsGeo = new RoundedBoxGeometry(0.78, 0.78, 0.42, 4, 0.1);
+const obsMat = new THREE.MeshStandardMaterial({ color: C.obs, roughness: 0.7 });
+for (const [r, c] of D.obs) {
+  const m = new THREE.Mesh(obsGeo, obsMat);
+  m.position.set(cx(c), cy(r), 0.21);
+  scene.add(m);
+}
+
+// ---------- traces ----------
+const TR = 0.105;
+const straightGeo = new THREE.CylinderGeometry(TR, TR, 1, 14, 1, true);
+const cornerGeo = new THREE.TorusGeometry(0.5, TR, 10, 16, Math.PI / 2);
+const capGeo = new THREE.SphereGeometry(TR, 14, 10);
+const padGeo = new RoundedBoxGeometry(0.3, 0.3, 0.05, 2, 0.06);
+const DIRS = { '|': 'UD', '-': 'LR', 'F': 'DR', '7': 'DL', 'L': 'UR', 'J': 'UL' };
+const QUAD = { '1,1': 0, '-1,1': Math.PI / 2, '-1,-1': Math.PI, '1,-1': 1.5 * Math.PI };
+
+function traceMesh(sh, mat) {
+  let m;
+  if (sh === '|' || sh === '-') {
+    m = new THREE.Mesh(straightGeo, mat);
+    if (sh === '-') m.rotation.z = Math.PI / 2;
+    const g = new THREE.Group();
+    g.add(m);
+    return g;
+  }
+  const d = DIRS[sh];
+  const sx = d.includes('R') ? 1 : -1, sy = d.includes('U') ? 1 : -1;
+  m = new THREE.Mesh(cornerGeo, mat);
+  m.position.set(sx * 0.5, sy * 0.5, 0);
+  m.rotation.z = QUAD[`${-sx},${-sy}`];
+  const g = new THREE.Group();
+  g.add(m);
+  return g;
+}
+
+const tiles = LOOP.map(([r, c, sh, stage], idx) => {
+  const mat = new THREE.MeshStandardMaterial({ color: C.plate.clone(), roughness: 0.42, metalness: 0.25 });
+  const g = traceMesh(sh, mat);
+  g.position.set(cx(c), cy(r), TR + 0.02);
+  scene.add(g);
+  let pad = null;
+  if (stage !== 0) {
+    pad = new THREE.Mesh(padGeo, new THREE.MeshStandardMaterial({ color: C.pad.clone(), roughness: 0.9 }));
+    pad.position.set(cx(c), cy(r), 0.025);
+    scene.add(pad);
+  }
+  const target = stage === 0 ? C.given : stage > 0 ? C.forced : C.loop;
+  const t0 = stage === 0 ? -100 : stage > 0 ? roundStart(stage) : P2 + SWEEP * idx / N - 1.5;
+  return { g, mat, pad, target, t0, stage, grow: stage < 0 ? 5 : GROW };
+});
+
+// loop centre-line, for the bead that runs once around the circuit
+const pts = LOOP.map(([r, c]) => new THREE.Vector3(cx(c), cy(r), TR + 0.02));
+const path = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.0);
+const bead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14),
+  new THREE.MeshStandardMaterial({ color: C.bead, roughness: 0.35, emissive: '#2a2620' }));
+scene.add(bead);
+
+// ---------- frame ----------
+const lg = [0, 1, 2].map(k => document.getElementById('lg' + k));
+const fade = document.getElementById('fade');
+function renderFrame(i) {
+  fade.style.opacity = (1 - smooth(ramp(i, 0, 12)) + smooth(ramp(i, FADE_OUT[0], FADE_OUT[1]))).toFixed(3);
+
+  for (const t of tiles) {
+    const u = smooth(ramp(i, t.t0, t.t0 + t.grow));
+    t.mat.color.copy(C.plate).lerp(t.target, u);
+    t.g.position.z = TR + 0.02 - 0.16 * (1 - u);
+    t.g.visible = u > 0.001;
+    if (t.pad) {
+      const v = smooth(ramp(i, t.t0, t.t0 + t.grow * 0.6));
+      t.pad.material.color.copy(C.pad).lerp(C.plate, v);
+      t.pad.visible = v < 0.999;
+    }
+  }
+
+  // bead: travels the loop once during part 2
+  const s = ramp(i, P2, P2 + SWEEP);
+  const vis = smooth(ramp(i, P2 - 4, P2 + 2)) * (1 - smooth(ramp(i, P2 + SWEEP - 2, P2 + SWEEP + 6)));
+  bead.visible = vis > 0.001;
+  bead.position.copy(path.getPointAt(s % 1));
+  bead.position.z += 0.06;
+  bead.scale.setScalar(Math.max(0.001, vis));
+
+  lg[0].style.opacity = 1;
+  lg[1].style.opacity = smooth(ramp(i, P1, P1 + 8)).toFixed(3);
+  lg[2].style.opacity = smooth(ramp(i, P2 - 6, P2 + 4)).toFixed(3);
+
+  renderer.render(scene, camera);
+}
+
+window.FRAME_COUNT = FR;
+window.renderFrame = renderFrame;
+renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>
