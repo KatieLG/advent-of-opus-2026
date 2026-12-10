@@ -67,7 +67,7 @@ to its fast solution, written against the clock, and its clean one.
 | 9 | Peaceful Parlor ([fast](/solutions/fast/day_09.py) · [clean](/solutions/clean/day_09.py)) | 1 | 0:23 | github | 05:01:15 | 05:01:38 | 0 |
 | 9 | Peaceful Parlor ([fast](/solutions/fast/day_09.py) · [clean](/solutions/clean/day_09.py)) | 2 | 0:34 | github | 05:01:38 | 05:02:12 | 0 |
 | 10 | Icy Expanse ([fast](/solutions/fast/day_10.py)) | 1 | 0:21 | github | 05:11:30 | 05:11:51 | 0 |
-| 10 | Icy Expanse ([fast](/solutions/fast/day_10.py)) | 2 | – | github | 05:11:51 | – | 0 |
+| 10 | Icy Expanse ([fast](/solutions/fast/day_10.py)) | 2 | 5:54 | github | 05:11:51 | 05:17:45 | 0 |
 <!-- results:end -->
 
 ## Animations
