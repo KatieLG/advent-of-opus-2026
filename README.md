@@ -126,4 +126,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_09/day_09.webp" alt="Day 09" width="99%">
 </p>
+
+### Day 10 - Icy Expanse
+
+<p>
+  <img src="/animations/day_10/day_10.webp" alt="Day 10" width="99%">
+</p>
 <!-- animations:end -->

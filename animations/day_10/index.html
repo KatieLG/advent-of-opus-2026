@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0c1219; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; overflow: hidden;
+          font-family: "Helvetica Neue", Arial, sans-serif; color: #c4cfd9; }
+  canvas { display: block; }
+  #cap { position: absolute; left: 0; width: 800px; top: 22px; text-align: center;
+         font-size: 13px; letter-spacing: 0.3px; color: #8d9aa6; }
+  #cap b { color: #c4cfd9; font-weight: 600; }
+  #seq { position: absolute; left: 0; width: 800px; bottom: 66px; text-align: center;
+         font-size: 15px; line-height: 22px; }
+  #seq span { display: inline-block; width: 21px; height: 22px; margin: 0 1px; border-radius: 4px;
+              color: #4a5866; }
+  #done { position: absolute; left: 0; width: 800px; bottom: 38px; text-align: center;
+          font-size: 12.5px; color: #8d9aa6; opacity: 0; }
+  #done b { color: #7fd1bd; font-weight: 600; }
+  #fade { position: absolute; inset: 0; background: #0c1219; opacity: 1; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div id="cap"><b>broadcast mode</b> · every robot gets the same instruction, and stays put if a wall is in the way</div>
+  <div id="seq"></div>
+  <div id="done">all robots in a shelter at once after <b id="n"></b> instructions</div>
+  <div id="fade"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const D = window.DAY10;
+const W = 800, H = 450;
+const GW = D.w, GH = D.h, MOVES = D.moves, POS = D.pos, NM = MOVES.length, NR = POS[0].length;
+
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const smooth = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const ramp = (i, a, b) => clamp01((i - a) / (b - a));
+
+// ---------- timeline ----------
+const T0 = 22, STEP = 6, MOVE = 4;               // each instruction: 4 frames moving, 2 at rest
+const TEND = T0 + NM * STEP;
+const FR = TEND + 40;
+const FADE_OUT = [FR - 12, FR - 1];
+
+// ---------- renderer / scene ----------
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+wrap.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0c1219');
+const camera = new THREE.PerspectiveCamera(30, W / H, 1, 200);
+camera.position.set(0, -10.5, 28.5);
+camera.lookAt(0, -1.0, 0);
+scene.add(new THREE.HemisphereLight('#d6e4f0', '#121820', 1.3));
+const sun = new THREE.DirectionalLight('#fff3e0', 1.6);
+sun.position.set(-10, 12, 24);
+scene.add(sun);
+
+const C = {
+  plate: new THREE.Color('#152330'),
+  floor: new THREE.Color('#1d3142'),
+  wall: new THREE.Color('#577591'),
+  shelter: new THREE.Color('#2f5f5c'),
+  shelterOn: new THREE.Color('#7fd1bd'),
+  robot: new THREE.Color('#f1b969'),
+};
+
+const cx = c => c - (GW - 1) / 2;
+const cy = r => (GH - 1) / 2 - r;
+
+// ---------- board ----------
+const plate = new THREE.Mesh(new RoundedBoxGeometry(GW + 0.5, GH + 0.5, 0.3, 4, 0.12),
+  new THREE.MeshStandardMaterial({ color: C.plate, roughness: 0.9 }));
+plate.position.z = -0.15;
+scene.add(plate);
+
+const wallGeo = new RoundedBoxGeometry(0.92, 0.92, 0.5, 3, 0.1);
+const wallMat = new THREE.MeshStandardMaterial({ color: C.wall, roughness: 0.45, metalness: 0.1 });
+const floorGeo = new RoundedBoxGeometry(0.9, 0.9, 0.04, 2, 0.05);
+const floorMat = new THREE.MeshStandardMaterial({ color: C.floor, roughness: 0.8 });
+let nWall = 0, nFloor = 0;
+for (const row of D.walls) for (const ch of row) ch === '#' ? nWall++ : nFloor++;
+const walls = new THREE.InstancedMesh(wallGeo, wallMat, nWall);
+const floors = new THREE.InstancedMesh(floorGeo, floorMat, nFloor);
+const m4 = new THREE.Matrix4();
+nWall = 0; nFloor = 0;
+D.walls.forEach((row, r) => [...row].forEach((ch, c) => {
+  if (ch === '#') walls.setMatrixAt(nWall++, m4.makeTranslation(cx(c), cy(r), 0.25));
+  else floors.setMatrixAt(nFloor++, m4.makeTranslation(cx(c), cy(r), 0.02));
+}));
+scene.add(walls, floors);
+
+// shelters: flat pads that brighten while a robot sits on them
+const shelterGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.06, 32);
+shelterGeo.rotateX(Math.PI / 2);
+const ringGeo = new THREE.TorusGeometry(0.36, 0.035, 8, 40);
+const shelters = D.shelters.map(([r, c]) => {
+  const mat = new THREE.MeshStandardMaterial({ color: C.shelter.clone(), roughness: 0.6 });
+  const pad = new THREE.Mesh(shelterGeo, mat);
+  pad.position.set(cx(c), cy(r), 0.07);
+  const ring = new THREE.Mesh(ringGeo, mat);
+  ring.position.set(cx(c), cy(r), 0.08);
+  scene.add(pad, ring);
+  return { r, c, mat };
+});
+
+// trails: one thin bar per step a robot actually moved
+const trailGeo = new THREE.BoxGeometry(1, 0.1, 0.03);
+const trailMat = new THREE.MeshStandardMaterial({ color: C.robot, roughness: 0.8, transparent: true, opacity: 0.45 });
+const trails = [];
+for (let t = 1; t <= NM; t++) for (let k = 0; k < NR; k++) {
+  const [r0, c0] = POS[t - 1][k], [r1, c1] = POS[t][k];
+  if (r0 === r1 && c0 === c1) continue;
+  const m = new THREE.Mesh(trailGeo, trailMat);
+  m.rotation.z = r0 === r1 ? 0 : Math.PI / 2;
+  m.position.z = 0.06 + 0.001 * t;
+  scene.add(m);
+  trails.push({ m, t, x0: cx(c0), y0: cy(r0), x1: cx(c1), y1: cy(r1) });
+}
+
+// robots: small rounded bodies with a darker visor facing the camera
+const bodyGeo = new THREE.SphereGeometry(0.36, 28, 20);
+const bodyMat = new THREE.MeshStandardMaterial({ color: C.robot, roughness: 0.4, metalness: 0.1 });
+const visorGeo = new RoundedBoxGeometry(0.34, 0.1, 0.12, 2, 0.04);
+const visorMat = new THREE.MeshStandardMaterial({ color: '#2a2f38', roughness: 0.3 });
+const robots = [];
+for (let k = 0; k < NR; k++) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.scale.set(1, 1, 0.9);
+  const visor = new THREE.Mesh(visorGeo, visorMat);
+  visor.position.set(0, -0.25, 0.19);
+  visor.rotation.x = -0.6;
+  g.add(body, visor);
+  scene.add(g);
+  robots.push(g);
+}
+
+// ---------- instruction strip ----------
+const ARROW = { U: '↑', D: '↓', L: '←', R: '→' };
+const DIR = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
+const seqEl = document.getElementById('seq');
+const glyphs = [...MOVES].map(m => {
+  const s = document.createElement('span');
+  s.textContent = ARROW[m];
+  seqEl.appendChild(s);
+  return s;
+});
+document.getElementById('n').textContent = NM;
+const doneEl = document.getElementById('done');
+const fade = document.getElementById('fade');
+const lerpHex = (a, b, u) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), u).getHexString();
+
+const isShelter = (r, c) => shelters.some(s => s.r === r && s.c === c);
+
+// ---------- frame ----------
+function renderFrame(i) {
+  fade.style.opacity = (1 - smooth(ramp(i, 0, 12)) + smooth(ramp(i, FADE_OUT[0], FADE_OUT[1]))).toFixed(3);
+
+
+  // which instruction, and how far through it
+  const f = i - T0;
+  const step = Math.max(0, Math.min(NM - 1, Math.floor(f / STEP)));
+  const u = f < 0 ? 0 : f >= NM * STEP ? 1 : smooth((f - step * STEP) / MOVE);
+  const done = f < 0 ? 0 : f >= NM * STEP ? NM : step;   // instructions completed
+
+  const cur = f >= NM * STEP ? POS[NM] : POS[f < 0 ? 0 : step];
+  const nxt = f >= NM * STEP ? POS[NM] : POS[f < 0 ? 0 : step + 1];
+  const [dr, dc] = DIR[MOVES[step]];
+  for (let k = 0; k < NR; k++) {
+    const [r0, c0] = cur[k], [r1, c1] = nxt[k];
+    let x = cx(c0) + (cx(c1) - cx(c0)) * u, y = cy(r0) + (cy(r1) - cy(r0)) * u;
+    if (f >= 0 && f < NM * STEP && r0 === r1 && c0 === c1) {
+      // blocked: a small nudge toward the wall and back
+      const b = 0.11 * Math.sin(Math.PI * u);
+      x += dc * b; y -= dr * b;
+    }
+    robots[k].position.set(x, y, 0.38);
+  }
+
+  for (const tr of trails) {
+    const v = tr.t <= done ? 1 : tr.t === step + 1 && f >= 0 ? u : 0;
+    tr.m.visible = v > 0.001;
+    const fx = tr.x0 + (tr.x1 - tr.x0) * v / 2, fy = tr.y0 + (tr.y1 - tr.y0) * v / 2;
+    tr.m.position.x = fx; tr.m.position.y = fy;
+    tr.m.scale.x = Math.max(0.001, v);
+  }
+  trailMat.opacity = 0.45 * (1 - 0.5 * smooth(ramp(i, TEND, TEND + 14)));
+
+  // shelters glow softly while occupied (fade tracks the robot's progress)
+  for (const s of shelters) {
+    let occ = 0;
+    for (let k = 0; k < NR; k++) {
+      const a0 = cur[k][0] === s.r && cur[k][1] === s.c ? 1 : 0;
+      const a1 = nxt[k][0] === s.r && nxt[k][1] === s.c ? 1 : 0;
+      occ = Math.max(occ, a0 + (a1 - a0) * u);
+    }
+    s.mat.color.copy(C.shelter).lerp(C.shelterOn, occ);
+  }
+
+  glyphs.forEach((g, j) => {
+    let col = '#4a5866', bg = 'transparent';
+    if (j < done) col = '#8fa1b3';
+    if (f >= 0 && j === step && f < NM * STEP) {
+      col = lerpHex('#4a5866', '#f1b969', smooth(ramp(f - step * STEP, -1, 1.5)));
+      bg = 'rgba(241,185,105,0.12)';
+    }
+    if (f >= NM * STEP) col = lerpHex('#8fa1b3', '#7fd1bd', smooth(ramp(i, TEND, TEND + 12)));
+    g.style.color = col;
+    g.style.background = bg;
+  });
+  doneEl.style.opacity = smooth(ramp(i, TEND + 4, TEND + 16)).toFixed(3);
+
+  renderer.render(scene, camera);
+}
+
+window.FRAME_COUNT = FR;
+window.renderFrame = renderFrame;
+renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>
