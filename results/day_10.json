@@ -29,5 +29,6 @@
   "model": "claude-opus-5-5",
   "effort": "medium",
   "title": "Icy Expanse",
-  "animated": true
+  "animated": true,
+  "clean": true
 }
