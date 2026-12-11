@@ -134,4 +134,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_10/day_10.webp" alt="Day 10" width="99%">
 </p>
+
+### Day 11 - Sprawling Warehouse
+
+<p>
+  <img src="/animations/day_11/day_11.webp" alt="Day 11" width="99%">
+</p>
 <!-- animations:end -->

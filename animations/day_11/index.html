@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0e1420; overflow: hidden; }
+  #wrap { position: relative; width: 800px; height: 450px; overflow: hidden;
+          font-family: "Helvetica Neue", Arial, sans-serif; color: #b4c0cc; }
+  canvas { display: block; }
+  .t { position: absolute; left: 0; width: 800px; text-align: center; }
+  #cap { top: 24px; font-size: 13.5px; color: #8593a2; letter-spacing: 0.2px; }
+  #cap b { color: #c3cdd7; font-weight: 600; }
+  #op { top: 78px; font-size: 13px; color: #8593a2; }
+  #op code { font-family: "DejaVu Sans Mono", Menlo, monospace; font-size: 12.5px; color: #e8b864; }
+  #fin { top: 78px; font-size: 13px; color: #8593a2; opacity: 0; }
+  .cnt { bottom: 46px; font-size: 18px; color: #c3cdd7; }
+  .cnt b { font-weight: 600; color: #e8b864; }
+  #start { font-size: 12.5px; color: #8593a2; }
+  #fade { position: absolute; inset: 0; background: #0e1420; opacity: 1; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div class="t" id="cap">working backwards from item <b>2026</b>: each conditional step can be undone two ways</div>
+  <div class="t" id="op"></div>
+  <div class="t" id="fin">… and so on, up through every line of the program</div>
+  <div class="t cnt" id="cA"></div>
+  <div class="t cnt" id="cB"></div>
+  <div class="t" id="start">item 2026</div>
+  <div id="fade"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const D = window.DAY11;
+const EVS = D.events;
+const W = 800, H = 450;
+
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const smooth = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const ease = x => { x = clamp01(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const ramp = (i, a, b) => clamp01((i - a) / (b - a));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------- timeline ----------
+const T0 = 18, EV = 21;
+const TF = T0 + EVS.length * EV;          // final phase starts
+const TFD = 26;                           // final transition length
+const FR = 200;
+window.FRAME_COUNT = FR;
+
+// ---------- renderer / scene ----------
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+wrap.prepend(renderer.domElement);
+
+const BG = '#0e1420';
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.5, 200);
+scene.add(new THREE.HemisphereLight('#dfe8f2', '#141b26', 1.6));
+const sun = new THREE.DirectionalLight('#fff4e2', 1.9);
+sun.position.set(-6, 10, 9);
+scene.add(sun);
+const fill = new THREE.DirectionalLight('#9fb8d8', 0.5);
+fill.position.set(8, 2, 6);
+scene.add(fill);
+
+const BASE = new THREE.Color('#6f90b6');
+const COPY = new THREE.Color('#e8b05c');
+
+// number line
+const line = new THREE.Mesh(new THREE.BoxGeometry(40, 0.03, 0.9),
+  new THREE.MeshStandardMaterial({ color: '#1d2838', roughness: 0.9 }));
+line.position.y = -0.015;
+scene.add(line);
+
+// cubes
+const MAXC = 128;
+const cubeGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.12);
+const cubeMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, metalness: 0.0, transparent: true });
+const cubes = new THREE.InstancedMesh(cubeGeo, cubeMat, MAXC);
+cubes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(cubes);
+
+// hinge marker
+const hinge = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshBasicMaterial({ color: '#e8b05c', transparent: true }));
+scene.add(hinge);
+
+// final slab with the real coverage pattern of the answer set
+const cv = document.createElement('canvas');
+cv.width = D.cov.length; cv.height = 1;
+{
+  const g = cv.getContext('2d');
+  const dark = new THREE.Color(BG), c = new THREE.Color();
+  D.cov.forEach((v, k) => {
+    c.copy(dark).lerp(new THREE.Color('#ffffff'), Math.pow(clamp01(v), 2.2));
+    g.fillStyle = '#' + c.getHexString();
+    g.fillRect(k, 0, 1, 1);
+  });
+}
+const tex = new THREE.CanvasTexture(cv);
+tex.colorSpace = THREE.SRGBColorSpace;
+tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+const slabMat = new THREE.MeshStandardMaterial({ color: BASE, map: tex, roughness: 0.6, transparent: true });
+const sideMat = new THREE.MeshStandardMaterial({ color: BASE, roughness: 0.6, transparent: true });
+const slab = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1),
+  [sideMat, sideMat, slabMat, sideMat, slabMat, sideMat]);
+scene.add(slab);
+
+// ---------- helpers ----------
+const MAXW = 11;
+const scaleFor = n => Math.min(1.5, MAXW / n);   // world size of one cube
+const fmt = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const ids = n => `<b>${fmt(String(n))}</b> location ID${n === 1 ? '' : 's'}`;
+
+const el = id => document.getElementById(id);
+const cap = el('cap'), op = el('op'), fin = el('fin'), cA = el('cA'), cB = el('cB'), start = el('start'), fade = el('fade');
+
+const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3();
+const zAxis = new THREE.Vector3(0, 0, 1);
+const col = new THREE.Color(), colB = new THREE.Color();
+const BASE_HI = new THREE.Color('#8fb0d4');
+
+function setCube(k, x, y, size, rot, c) {
+  q.setFromAxisAngle(zAxis, rot);
+  pos.set(x, y, 0);
+  scl.set(size, size, size);
+  m4.compose(pos, q, scl);
+  cubes.setMatrixAt(k, m4);
+  cubes.setColorAt(k, c);
+}
+
+function renderFrame(i) {
+  // camera: very slow drift
+  const ca = lerp(-0.05, 0.05, i / FR);
+  camera.position.set(Math.sin(ca) * 17, 6.8, Math.cos(ca) * 17);
+  camera.lookAt(0, 1.3, 0);
+
+  let count = 0;
+  let opHtml = '', opAlpha = 0;
+  let nNow = 1, nPrev = 1, countSwap = 1;
+  hinge.visible = false;
+
+  const e = Math.floor((i - T0) / EV);
+  if (i < TF) {
+    if (e < 0) {
+      // intro: a single cube
+      const s = scaleFor(1);
+      setCube(0, 0, s / 2, s * 0.88, 0, BASE);
+      count = 1;
+    } else {
+      const ev = EVS[e], n = ev.n, side = ev.side, f = i - T0 - e * EV;
+      const pMove = ease(ramp(f, 3, 16));
+      const pZoom = ease(ramp(f, 1, 15));
+      const s = lerp(scaleFor(n), scaleFor(2 * n), pZoom);
+      const c = lerp(n / 2, side > 0 ? n : 0, pZoom);       // centre, in cube units
+      const k = Math.min(1, 2.6 / (n * s));                // flatten tall arcs a little
+      const warm = smooth(ramp(f, 0, 4)) * (1 - smooth(ramp(f, 15, 21)));
+      colB.copy(BASE).lerp(BASE_HI, warm);
+      col.copy(colB).lerp(COPY, smooth(ramp(f, 3, 8)) * (1 - smooth(ramp(f, 15, 21))));
+      const h = side > 0 ? n : 0;                          // hinge / threshold, cube units
+      for (let j = 0; j < n; j++) {
+        setCube(j, (j + 0.5 - c) * s, s / 2, s * 0.88, 0, colB);
+      }
+      count = n;
+      if (pMove > 0.002) {
+        for (let j = 0; j < n; j++) {
+          let x, y, rot = 0;
+          if (ev.kind === 'mirror') {
+            const dx = j + 0.5 - h, phi = Math.PI * pMove;
+            x = h + dx * Math.cos(phi);
+            y = 0.5 + Math.abs(dx) * Math.sin(phi) * k;
+            rot = -side * phi;
+          } else {
+            x = j + 0.5 + side * n * pMove;
+            y = 0.5 + Math.sin(Math.PI * pMove) * Math.min(0.45 * n, 1.6 / scaleFor(n)) * k;
+          }
+          setCube(n + j, (x - c) * s, y * s, s * 0.9, rot, col);
+        }
+        count = 2 * n;
+      }
+      // hinge marker
+      const ha = smooth(ramp(f, 0, 4)) * (1 - smooth(ramp(f, 15, 20)));
+      if (ha > 0.003) {
+        hinge.visible = true;
+        hinge.material.opacity = 0.85 * ha;
+        const hh = Math.max(s * 1.5, 0.5);
+        hinge.scale.set(0.035, hh, 0.035);
+        hinge.position.set((h - c) * s, hh / 2, 0.0);
+      }
+      const cond = side > 0 ? '>' : '<';
+      const expr = ev.kind === 'mirror' ? `acc = X − acc  if acc ${cond} Y` : `acc = acc + X  if acc ${cond} Y`;
+      const what = ev.kind === 'mirror' ? 'mirrored copy' : 'shifted copy';
+      opHtml = `${what} &nbsp;·&nbsp; <code>${expr}</code>`;
+      opAlpha = smooth(ramp(f, 0, 4)) * (1 - smooth(ramp(f, 17, 21)));
+      nPrev = n; nNow = 2 * n;
+      countSwap = smooth(ramp(f, 12, 17));
+    }
+    cubes.material.opacity = 1;
+    cubes.visible = true;
+    slab.visible = false;
+    fin.style.opacity = 0;
+  } else {
+    // final: block of cubes melts into the real answer set
+    const f = i - TF;
+    const nB = 2 * EVS[EVS.length - 1].n;
+    const s = scaleFor(nB);
+    const pf = ease(ramp(f, 2, TFD));
+    for (let j = 0; j < nB; j++) setCube(j, (j + 0.5 - nB / 2) * s, s / 2, s * 0.88, 0, BASE);
+    count = nB;
+    cubes.material.opacity = 1 - smooth(ramp(f, 0, 12));
+    cubes.visible = cubes.material.opacity > 0.003;
+    slab.visible = true;
+    const so = smooth(ramp(f, 2, 12));
+    slabMat.opacity = sideMat.opacity = so;
+    const wS = lerp(nB * s, 14.2, pf), hS = lerp(s * 0.88, 0.45, pf);
+    slab.scale.set(wS, hS, lerp(s * 0.88, 1.2, pf));
+    slab.position.set(0, hS / 2, 0);
+    fin.style.opacity = smooth(ramp(f, 6, 18));
+    nPrev = nB; nNow = D.total; countSwap = smooth(ramp(f, 10, 20));
+  }
+  cubes.count = count;
+  cubes.instanceMatrix.needsUpdate = true;
+  if (cubes.instanceColor) cubes.instanceColor.needsUpdate = true;
+
+  op.innerHTML = opHtml;
+  op.style.opacity = opAlpha;
+  cA.innerHTML = ids(nPrev); cA.style.opacity = 1 - countSwap;
+  cB.innerHTML = ids(nNow); cB.style.opacity = countSwap;
+  start.style.top = '318px';
+  start.style.opacity = 1 - smooth(ramp(i, T0, T0 + 6));
+
+  fade.style.opacity = Math.max(1 - smooth(ramp(i, 0, 12)), smooth(ramp(i, FR - 10, FR - 1)));
+  renderer.render(scene, camera);
+}
+
+window.renderFrame = renderFrame;
+renderFrame(0);
+window.READY = true;
+</script>
+</body>
+</html>
