@@ -142,4 +142,10 @@ to its fast solution, written against the clock, and its clean one.
 <p>
   <img src="/animations/day_11/day_11.webp" alt="Day 11" width="99%">
 </p>
+
+### Day 12 - Unfathomable Workshop
+
+<p>
+  <img src="/animations/day_12/day_12.webp" alt="Day 12" width="99%">
+</p>
 <!-- animations:end -->

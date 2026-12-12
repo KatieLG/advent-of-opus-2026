@@ -28,5 +28,6 @@
   "model": "claude-opus-5-5",
   "effort": "medium",
   "title": "Unfathomable Workshop",
-  "clean": true
+  "clean": true,
+  "animated": true
 }
