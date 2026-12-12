@@ -2,14 +2,15 @@
 
 Default: go ahead unless the committed results already show part 2 accepted, so a
 backup run stands down. With --clean or --animation: go ahead only once part 2 is
-accepted and that follow-on isn't done yet. FORCE=1 always goes ahead once solved.
+accepted (on the last day, part 1 is enough) and that follow-on isn't done yet.
+FORCE=1 always goes ahead once solved.
 """
 
 import argparse
 import os
 import sys
 
-from aoclib import load_results, parse_args
+from aoclib import load_results, needed_parts, parse_args
 
 
 def main() -> None:
@@ -20,19 +21,20 @@ def main() -> None:
     args = parse_args(__doc__, parser)
 
     results = load_results(args.year, args.day) or {}
-    solved = bool(results.get("parts", {}).get("2", {}).get("accepted_at"))
+    parts = results.get("parts", {})
     force = os.environ.get("FORCE") == "1"
 
     if not (args.clean or args.animation):
-        if solved and not force:
+        if parts.get("2", {}).get("accepted_at") and not force:
             print(f"Day {args.day} is already solved: nothing to do")
             sys.exit(1)
         print(f"Day {args.day}: solving")
         return
 
     task, flag = ("clean solution", "clean") if args.clean else ("animation", "animated")
-    if not solved:
-        print(f"Part 2 of day {args.day} isn't solved: no {task}")
+    needed = needed_parts(args.day, results)
+    if not all(parts.get(part, {}).get("accepted_at") for part in needed):
+        print(f"Part {needed[-1]} of day {args.day} isn't solved: no {task}")
         sys.exit(1)
     if results.get(flag) and not force:
         print(f"Day {args.day} already has its {task}: nothing to do")

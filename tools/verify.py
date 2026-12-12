@@ -1,14 +1,15 @@
 """Check the clean solution gets the accepted answers: uv run tools/verify.py
 
-Runs work/clean/day_XX.py on the input and compares the two lines it prints with
-the answers AoC accepted for the fast solution. Exits 1 unless both MATCH.
+Runs work/clean/day_XX.py on the input and compares the two lines it prints (one if
+the last day has only part 1 accepted) with the answers AoC accepted for the fast
+solution. Exits 1 unless they all MATCH.
 """
 
 import subprocess
 import sys
 import time
 
-from aoclib import ROOT, day_id, load_state, parse_args
+from aoclib import ROOT, day_id, load_state, needed_parts, parse_args
 
 TIMEOUT_SECONDS = 120
 
@@ -37,13 +38,14 @@ def main() -> None:
         print(run.stderr[-2000:])
         raise SystemExit(f"It exited with status {run.returncode}")
 
-    lines = run.stdout.strip().splitlines()
-    if len(lines) != 2:
-        raise SystemExit(f"Expected exactly 2 lines of output, got {len(lines)}")
-
     state = load_state(args.year, args.day)
+    parts = needed_parts(args.day, state)
+    lines = run.stdout.strip().splitlines()
+    if len(lines) != len(parts):
+        raise SystemExit(f"Expected exactly {len(parts)} line(s) of output, got {len(lines)}")
+
     ok = True
-    for part, got in zip(("1", "2"), lines):
+    for part, got in zip(parts, lines):
         want = accepted_answer(state, part)
         if want is None:
             raise SystemExit(f"Part {part} has no accepted answer to compare with")

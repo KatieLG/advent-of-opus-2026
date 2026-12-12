@@ -118,10 +118,10 @@ jobs:
         with:
           enable-cache: true
 
-      # Only once both parts are solved, and only once per day.
+      # Only once both parts are solved (on day 12, part 1 is enough), and only once per day.
       - name: Check whether it's needed
         id: check
-        run: uv run tools/status.py --clean || echo "skip=true" >> "$GITHUB_OUTPUT"
+        run: uv run tools/status.py --clean|| echo "skip=true" >> "$GITHUB_OUTPUT"
 
       - name: Install Claude Code
         if: steps.check.outputs.skip != 'true'
@@ -164,10 +164,10 @@ jobs:
         with:
           enable-cache: true
 
-      # Only once both parts are solved, and only once per day.
+      # Only once both parts are solved (on day 12, part 1 is enough), and only once per day.
       - name: Check whether it's needed
         id: check
-        run: uv run tools/status.py --animation || echo "skip=true" >> "$GITHUB_OUTPUT"
+        run: uv run tools/status.py --animation|| echo "skip=true" >> "$GITHUB_OUTPUT"
 
       - name: Install Python packages and Chromium
         if: steps.check.outputs.skip != 'true'

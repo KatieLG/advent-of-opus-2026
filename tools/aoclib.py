@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE_URL = "https://adventofcode.com"
+LAST_DAY = 12
 USER_AGENT = os.environ.get("AOC_USER_AGENT", "advent-of-opus-2026 automated solver (urllib)")
 # The bot's own AoC account. Deliberately never ~/.config/aocd/token, which holds the
 # personal (non-AI) account: AI answers must never be submitted there.
@@ -129,6 +130,15 @@ def load_results(year: int, day: int) -> dict | None:
         return None
     results = json.loads(path.read_text())
     return results if results.get("year") == year else None
+
+
+def needed_parts(day: int, results: dict) -> list[str]:
+    """Parts that must be accepted before the clean solution and animation are made.
+
+    The last day usually has only one part, so there part 2 counts only once it's accepted.
+    """
+    part_two = results.get("parts", {}).get("2", {})
+    return ["1"] if day == LAST_DAY and not part_two.get("accepted_at") else ["1", "2"]
 
 
 def answers_on_page(html: str) -> list[str]:

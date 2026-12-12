@@ -29,6 +29,10 @@ if __name__ == "__main__":
     print(part_two(data))
 ```
 
+Day 12, the last day, usually has only one part. On day 12 only, if part 2 has no `accepted_at` in
+`results/day_{{DD}}.json`, leave out `part_two` and print only part 1's answer. Wherever these
+instructions mention both parts, part 1 alone is then enough.
+
 - **Small functions:** split the work into short, well-named functions that `part_one` and
   `part_two` share where they can. `parse` turns the text into a convenient structure. Change the
   return types to whatever the answers are.
