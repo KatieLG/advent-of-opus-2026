@@ -27,5 +27,6 @@
   "started": "2026-12-12T05:00:00.000366+00:00",
   "model": "claude-opus-5-5",
   "effort": "medium",
-  "title": "Unfathomable Workshop"
+  "title": "Unfathomable Workshop",
+  "clean": true
 }
