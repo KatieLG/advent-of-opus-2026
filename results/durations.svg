@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="800" height="320" role="img" aria-label="Time to solve each part, by day">
+<style>
+  .surface { fill: #ffffff } .grid { stroke: #e7e7e7 } .axis { stroke: #c2c2c2 }
+  text { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #666666 }
+  .title { font-size: 14px; font-weight: 600 } .title, .value { fill: #191919 }
+  .p1 { fill: #257de0 } .p2 { fill: #f47230 }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919 } .grid { stroke: #303030 } .axis { stroke: #474747 }
+    text { fill: #9c9c9c } .title, .value { fill: #efefef }
+    .p1 { fill: #338ced } .p2 { fill: #e76624 }
+  }
+</style>
+<rect class="surface" width="800" height="320" rx="8"/>
+<text class="title" x="52" y="28">Time to solve each part</text>
+<rect class="p1" x="644" y="18" width="12" height="12" rx="3"/>
+<text x="661" y="28">Part 1</text>
+<rect class="p2" x="714" y="18" width="12" height="12" rx="3"/>
+<text x="731" y="28">Part 2</text>
+<line class="axis" x1="52" x2="780" y1="276.0" y2="276.0"/><text x="44" y="280.0" text-anchor="end">0</text>
+<line class="grid" x1="52" x2="780" y1="240.7" y2="240.7"/><text x="44" y="244.7" text-anchor="end">1m</text>
+<line class="grid" x1="52" x2="780" y1="205.3" y2="205.3"/><text x="44" y="209.3" text-anchor="end">2m</text>
+<line class="grid" x1="52" x2="780" y1="170.0" y2="170.0"/><text x="44" y="174.0" text-anchor="end">3m</text>
+<line class="grid" x1="52" x2="780" y1="134.7" y2="134.7"/><text x="44" y="138.7" text-anchor="end">4m</text>
+<line class="grid" x1="52" x2="780" y1="99.3" y2="99.3"/><text x="44" y="103.3" text-anchor="end">5m</text>
+<line class="grid" x1="52" x2="780" y1="64.0" y2="64.0"/><text x="44" y="68.0" text-anchor="end">6m</text>
+<text x="82.3" y="294" text-anchor="middle">1</text>
+<text x="143.0" y="294" text-anchor="middle">2</text>
+<text x="203.7" y="294" text-anchor="middle">3</text>
+<text x="264.3" y="294" text-anchor="middle">4</text>
+<text x="325.0" y="294" text-anchor="middle">5</text>
+<text x="385.7" y="294" text-anchor="middle">6</text>
+<text x="446.3" y="294" text-anchor="middle">7</text>
+<text x="507.0" y="294" text-anchor="middle">8</text>
+<text x="567.7" y="294" text-anchor="middle">9</text>
+<text x="628.3" y="294" text-anchor="middle">10</text>
+<text x="689.0" y="294" text-anchor="middle">11</text>
+<text x="749.7" y="294" text-anchor="middle">12</text>
+<text x="416.0" y="312" text-anchor="middle">Day</text>
+<path class="p1" d="M63.3 276V274.9q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M83.3 276V275.7q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M124.0 276V274.0q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M144.0 276V274.7q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M184.7 276V272.8q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M204.7 276V273.3q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M245.3 276V272.9q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M265.3 276V271.8q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M306.0 276V271.0q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M326.0 276V275.6q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M366.7 276V271.7q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M386.7 276V271.2q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M427.3 276V269.9q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M447.3 276V264.7q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M488.0 276V270.4q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M508.0 276V276.0q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M548.7 276V266.7q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M568.7 276V259.7q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M609.3 276V267.7q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M629.3 276V71.4q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<text class="value" x="638.3" y="61.4" text-anchor="middle">5:54</text>
+<path class="p1" d="M670.0 276V270.1q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p2" d="M690.0 276V192.5q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+<path class="p1" d="M730.7 276V240.3q0 -4.0 4.0 -4.0h10.0q4.0 0 4.0 4.0V276z"/>
+</svg>

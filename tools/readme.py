@@ -1,12 +1,14 @@
-"""Rebuild the results table and the animation section of README.md."""
+"""Rebuild the results chart and table and the animation section of README.md."""
 
 import json
 import re
 from datetime import UTC, datetime
 
 from aoclib import ROOT, day_id
+from chart import durations_svg
 
 README = ROOT / "README.md"
+CHART = ROOT / "results" / "durations.svg"  # in results/, which every publish commits
 
 
 def duration(seconds: float | None) -> str:
@@ -22,27 +24,46 @@ def clock(timestamp: str | None) -> str:
     return datetime.fromisoformat(timestamp).astimezone(UTC).strftime("%H:%M:%S") if timestamp else "–"
 
 
-def part_row(day: int, title: str, number: str, result: dict) -> str:
-    """One table row for one part.
+def part_times(number: str, result: dict) -> tuple[str | None, str | None, float | None]:
+    """When a part started and was accepted, and the seconds between.
 
     Part 1 starts when the clock started: 05:00:00 if the run was waiting at unlock, so
     a later start shows it began late. Part 2 starts when part 1 was accepted, since that
     is when part 2 appears, so its duration covers part 2 alone.
     """
     parts = result.get("parts", {})
-    part = parts.get(number, {})
-    wrong = sum(attempt["outcome"].startswith("WRONG") for attempt in part.get("attempts", []))
     started = result.get("started") if number == "1" else parts.get("1", {}).get("accepted_at")
-    ended = part.get("accepted_at")
+    ended = parts.get(number, {}).get("accepted_at")
     seconds = (
         (datetime.fromisoformat(ended) - datetime.fromisoformat(started)).total_seconds()
         if started and ended
         else None
     )
+    return started, ended, seconds
+
+
+def part_row(day: int, title: str, number: str, result: dict) -> str:
+    """One table row for one part."""
+    part = result.get("parts", {}).get(number, {})
+    wrong = sum(attempt["outcome"].startswith("WRONG") for attempt in part.get("attempts", []))
+    started, ended, seconds = part_times(number, result)
     return (
         f"| {day} | {title} | {number} | {duration(seconds)} | {result.get('runner', '–')} "
         f"| {clock(started)} | {clock(ended)} | {wrong} |"
     )
+
+
+def write_chart() -> None:
+    """Draw results/durations.svg, which the README shows above the results table."""
+    durations = {}
+    for path in sorted((ROOT / "results").glob("day_*.json")):
+        result = json.loads(path.read_text())
+        for number in ("1", "2"):
+            seconds = part_times(number, result)[2]
+            if seconds and seconds >= 1:
+                durations[result["day"], number] = seconds
+    if durations:
+        CHART.write_text(durations_svg(durations, duration(max(durations.values()))))
 
 
 def results_table() -> str:
@@ -90,6 +111,7 @@ def update_readme() -> None:
     text = replace_block(text, "results", results_table())
     text = replace_block(text, "animations", animations())
     README.write_text(text)
+    write_chart()
 
 
 if __name__ == "__main__":

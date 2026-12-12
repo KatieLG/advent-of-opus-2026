@@ -40,6 +40,8 @@ Add `year=2025` to test on an old puzzle and `force=true` to redo a solved day. 
 
 ## Results
 
+<img src="/results/durations.svg" alt="Time to solve each part, by day. The table below has the figures." width="99%">
+
 One row per part. Start and End are when the part started and when its answer was accepted
 (UTC); part 2 starts when part 1 was accepted. The puzzle unlocks at 05:00:00, so a later part 1
 start means the run began late. Ran on says whether it ran on GitHub or my Mac. Each puzzle links
